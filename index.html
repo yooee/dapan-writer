@@ -140,20 +140,20 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
 // 번호 계산
 // 손글씨처럼 위아래 가로획이 있는 로마 숫자 (em 단위 획 목록)
 function romanStr(n){const t=[[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']];let s='';for(const [v,r] of t)while(n>=v){s+=r;n-=v}return s}
-function romanGeo(n,sw){
-  const H=0.77-sw,EXT=0.08,GAP=0.27,VW=0.44,segs=[];let x=EXT;
-  [...romanStr(n)].forEach((c,i)=>{
+function romanGeo(n){ // C안: 획마다 따로 붙는 세리프. 좌표 em, [x1,y1,x2,y2,굵기]
+  const VS=.125,BS=.06,EXT=.09,GAP=.28,VW=.46,H=.75,E=EXT+VS/2,t=BS/2,b=H-BS/2,segs=[],cs=[...romanStr(n)];let x=EXT+VS/2;
+  const serif=(cx,y)=>segs.push([cx-E,y,cx+E,y,BS]);
+  cs.forEach((c,i)=>{
     if(i)x+=GAP;
-    if(c==='I')segs.push([x,0,x,H]);
-    else if(c==='V'){segs.push([x,0,x+VW/2,H],[x+VW/2,H,x+VW,0]);x+=VW}
-    else{segs.push([x,0,x+VW,H],[x+VW,0,x,H]);x+=VW}
+    if(c==='I'){segs.push([x,t,x,b,VS]);serif(x,t);serif(x,b)}
+    else if(c==='V'){segs.push([x,t,x+VW/2,b,VS],[x+VW/2,b,x+VW,t,VS*.75]);serif(x,t);serif(x+VW,t);x+=VW}
+    else{segs.push([x,t,x+VW,b,VS],[x+VW,t,x,b,VS*.75]);serif(x,t);serif(x+VW,t);serif(x,b);serif(x+VW,b);x+=VW}
   });
-  const w=x+EXT;segs.push([0,0,w,0],[0,H,w,H]);
-  return {w,H,segs};
+  return {w:x+VS/2+EXT,H,segs};
 }
-function romanSVG(n,bold){
-  const sw=bold?0.124:0.086,g=romanGeo(n,sw),p=sw/2;
-  return `<svg class="rn" viewBox="${-p} ${-p} ${g.w+sw} ${g.H+sw}" style="width:${g.w+sw}em;height:${g.H+sw}em" aria-label="${romanStr(n)}"><g stroke="currentColor" stroke-width="${sw}" stroke-linecap="square" fill="none">${g.segs.map(s=>`<line x1="${s[0]}" y1="${s[1]}" x2="${s[2]}" y2="${s[3]}"/>`).join('')}</g></svg>`;
+function romanSVG(n){
+  const g=romanGeo(n);
+  return `<svg class="rn" viewBox="0 0 ${g.w} ${g.H}" style="width:${g.w}em;height:${g.H}em" aria-label="${romanStr(n)}"><g stroke="currentColor" stroke-linecap="butt" fill="none">${g.segs.map(s=>`<line x1="${s[0]}" y1="${s[1]}" x2="${s[2]}" y2="${s[3]}" stroke-width="${s[4]}"/>`).join('')}</g></svg>`;
 }
 function labelHTML(lv,n,bold=true){return lv===1&&n>=1&&n<=39?romanSVG(n,bold):label(lv,n)}
 function label(lv,n){
@@ -365,9 +365,9 @@ async function buildPdf(){
     d.setTextColor(17,17,17);d.setFontSize(pt);
     rows.forEach((row,ri)=>row.forEach(s=>{
       const x=20+PAD+s.x,y=30+ri*ROW+base;
-      if(s.r){const g=romanGeo(s.r,0.124),em=pt*25.4/72,sw=0.124*em,top=y-(g.H+0.124/2)*em;
-        d.setDrawColor(17,17,17);d.setLineWidth(sw);d.setLineCap('square');
-        g.segs.forEach(q=>d.line(x+sw/2+q[0]*em,top+q[1]*em,x+sw/2+q[2]*em,top+q[3]*em));return}
+      if(s.r){const g=romanGeo(s.r),em=pt*25.4/72,top=y-g.H*em;
+        d.setDrawColor(17,17,17);d.setLineCap('butt');
+        g.segs.forEach(q=>{d.setLineWidth(q[4]*em);d.line(x+q[0]*em,top+q[1]*em,x+q[2]*em,top+q[3]*em)});return}
       d.setFont('NB',s.b?'bold':'normal');d.text(s.t,x,y)}));
   });
   return d;
