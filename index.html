@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>답안 작성기</title>
+<meta name="claude:search" content="한국어 법학 답안을 목차 번호와 함께 작성하고 답안지 모양 A4 PDF로 저장하는 편집기입니다. 왼쪽에서 줄마다 제목 단계나 본문을 정해 쓰면 오른쪽에 테두리가 있는 답안지 미리보기가 실시간으로 그려집니다. Ⅰ, 1., (1), 1), (가), 가) 여섯 단계의 번호를 왼쪽 번호판에서 직접 고르고, 위쪽 도구막대에서 원문자를 넣을 수 있습니다. 개요 편집기, 답안지 작성 도구.">
+<style>
+@font-face{font-family:NB;src:url(NanumBarunGothic.ttf) format("truetype");font-weight:400}
+@font-face{font-family:NB;src:url(NanumBarunGothicBold.ttf) format("truetype");font-weight:700}
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#211e1b);--ink:light-dark(#141210,#ece8e2);--mute:light-dark(#6b655d,#a49d93);--line:light-dark(#cfc9c0,#3a352f);--acc:#c8371e;--soft:light-dark(#f4f1ec,#2a2622)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 NB,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+header{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:12px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+h1{font-size:20px;margin:0;font-weight:700;letter-spacing:-.02em}
+h1 b{color:var(--acc)}
+.grow{flex:1}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:8px;min-height:40px;padding:0 14px;cursor:pointer}
+.btn:hover{background:var(--soft)}
+.btn.main{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.btn:focus-visible,.chip:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.bar{position:sticky;top:0;min-height:57px;z-index:5;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 16px;background:var(--soft);border-bottom:1px solid var(--line)}
+.bar .lab{font-size:13px;color:var(--mute);margin-right:2px}
+.bar .sep{width:1px;height:26px;background:var(--line);margin:0 6px}
+.chip{min-width:38px;height:40px;padding:0 7px;border:1px solid var(--line);background:var(--panel);border-radius:8px;cursor:pointer;font-size:16px}
+.chip:hover{border-color:var(--acc)}
+.chip.on{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+main{display:grid;grid-template-columns:236px minmax(0,1fr) minmax(0,1fr);min-height:calc(100vh - 120px)}
+@media(max-width:1100px){main{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.pal{grid-column:1/-1;position:static!important;max-height:none!important}#palRows{display:flex;flex-wrap:wrap;gap:4px 18px}}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}}
+.pal{padding:14px 12px;border-right:1px solid var(--line);background:var(--panel);position:sticky;top:57px;align-self:start;max-height:calc(100vh - 57px);overflow:auto}
+.ph{font-weight:700;font-size:15px}
+.pn2{font-size:12.5px;color:var(--mute);margin:4px 0 10px;line-height:1.55}
+.prow{display:flex;gap:4px;margin-bottom:6px}
+.prow .chip{flex:1;min-width:0;padding:0 2px;font-size:15px}
+.chip.wide{width:100%;margin-top:4px}
+.ed{padding:16px;border-right:1px solid var(--line)}
+.meta{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,2fr) minmax(0,1fr);gap:8px;margin-bottom:12px}
+.meta label{font-size:12.5px;color:var(--mute);display:grid;gap:3px}
+.meta input,.meta select{height:40px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:0 10px;font-size:16px}
+.doc{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 8px 40px}
+.row{display:flex;align-items:flex-start;gap:6px;padding:1px 0}
+.tag{flex:none;width:58px;text-align:right;padding-top:7px;font-size:13px;color:var(--mute);cursor:pointer;user-select:none;border-radius:6px}
+.tag:hover{color:var(--acc)}
+.row.h .tag{color:var(--acc);font-weight:700;font-size:15px}
+.rn{vertical-align:baseline;overflow:visible}
+.row textarea{flex:1;border:0;resize:none;background:transparent;padding:6px 8px;border-radius:6px;font-size:16px;line-height:1.5;overflow:hidden;min-height:36px;word-break:keep-all}
+.row textarea:focus{background:var(--soft);outline:none}
+.row.h textarea{font-weight:700}
+.row textarea::placeholder{color:var(--mute);opacity:.6}
+.help{margin:12px 2px 0;font-size:13px;color:var(--mute);line-height:1.7}
+.help kbd{font:12px NB,sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;background:var(--panel)}
+.pv{padding:16px;position:relative}
+.pvhead{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-size:13px;color:var(--mute)}
+.pages{display:grid;gap:16px;justify-items:center}
+.pw{position:relative;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.pg{position:absolute;left:0;top:0;width:210mm;height:297mm;background:#fff;color:#111;font-family:NB,sans-serif;transform-origin:0 0}
+.pg .tt{position:absolute;left:20mm;top:16mm;height:14mm;line-height:14mm;color:#c8102e;font-size:16pt;font-weight:700;white-space:nowrap}
+.pg .tt span{border:1.6px solid #c8102e;padding:0 4px;margin-right:6px}
+.pg .sh{position:absolute;left:20mm;top:30mm;width:170mm;border:1px solid #444}
+.pg .r{position:absolute;white-space:nowrap}
+.pg .r.b{font-weight:700}
+.pg .pn{position:absolute;bottom:8mm;left:0;right:0;text-align:center;font-size:9pt;color:#888}
+.over{color:var(--acc);font-weight:700}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:10px 16px;border-radius:8px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.on{opacity:1}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);max-width:420px}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+@media print{header,.bar,.ed,.pvhead,.toast{display:none!important}main{display:block}.pv{padding:0}.pages{gap:0;display:block}.pw{box-shadow:none;width:210mm!important;height:297mm!important;break-after:page}.pg{transform:none!important}@page{size:A4;margin:0}}
+</style>
+</head>
+<body>
+<header>
+  <h1><b>답안</b> 작성기</h1>
+  <span class="grow"></span>
+  <button class="btn" id="bNew" type="button">새 답안</button>
+  <button class="btn" id="bSample" type="button">예시 불러오기</button>
+  <button class="btn main" id="bPdf" type="button">PDF 저장</button>
+</header>
+<div class="bar" id="bar">
+  <span class="lab">원문자</span>
+  <span id="circ" style="display:contents"></span>
+</div>
+<main>
+  <aside class="pal" id="pal">
+    <div class="ph">목차 번호</div>
+    <p class="pn2">고른 번호는 바로 위 상위 목차 밑에 들어가요. 글이 있는 줄에서 누르면 아래에 새 줄로, 빈 줄에서 누르면 그 줄에 들어가요. 이미 쓴 제목의 번호를 바꾸려면 ⌥(option)을 누른 채 고르세요.</p>
+    <div id="palRows"></div>
+    <button class="chip wide" type="button" data-lv="0">본문으로</button>
+  </aside>
+  <section class="ed">
+    <div class="meta">
+      <label>제목 (빨간 글씨, 비우면 생략)<input id="fTitle" placeholder="예: 두바이 법인"></label>
+      <label>문제 표시 (첫 줄)<input id="fQ" placeholder="예: [문제1] 물음1."></label>
+      <label>글자 크기<select id="fPt"><option>13</option><option>13.5</option><option>14</option><option selected>14.5</option><option>15</option></select></label>
+    </div>
+    <div class="doc" id="doc"></div>
+    <p class="help">
+      왼쪽 <b>목차 번호</b>에서 원하는 번호를 직접 골라요 · <kbd>Enter</kbd> 새 줄 · <kbd>Tab</kbd> 한 단계 아래로 · <kbd>Shift</kbd>+<kbd>Tab</kbd> 한 단계 위로 (Ⅰ에서 한 번 더 누르면 본문)<br>
+      단축키로 바꾸면 이어지는 번호가 제안돼요 (본문 줄에서 <kbd>Tab</kbd>: 같은 단계 다음 번호) · 빈 본문 줄은 답안지의 빈 줄이 됩니다<br>
+      작성한 내용은 이 브라우저에 자동 저장됩니다
+    </p>
+  </section>
+  <section class="pv">
+    <div class="pvhead"><span id="pvInfo">미리보기</span></div>
+    <div class="pages" id="pages"></div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+<script src="jspdf.umd.min.js"></script>
+<script>
+{
+const KEY='dapan-v2';
+const CIRC='①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳'.split('');
+const EXTRA=['※','·','→'];
+const ROMAN=['Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ','Ⅵ','Ⅶ','Ⅷ','Ⅸ','Ⅹ','Ⅺ','Ⅻ'];
+const GANA='가나다라마바사아자차카타파하'.split('');
+const WBASE={1:7.5,2:7,3:9,4:7.5,5:10,6:8}; // 번호칸 폭(mm) @14.5pt — 하위 번호가 상위 제목 첫 글자 아래 오도록
+const ROWS=24,ROW=10,PX=96/25.4,SHW=170,PAD=3;
+const SAMPLE={title:'두바이 법인',q:'[문제1] 물음1.',pt:14.5,blocks:[
+['h',1,'논점의 정리'],['p',0,'사안에서 A와 G 사이에 단순히 기업간 지배종속을 넘어 경영상의 일체성과 유기적 관련성이 인정되는 특별한 사정이 있어, 두 회사를 하나의 사업 또는 사업체로 보아 상시근로자 수를 합쳐 산정할 수 있는지 문제 된다.'],['p',0,''],
+['h',1,'근로기준법의 적용범위'],['h',2,'의의'],['p',0,'근로기준법은 상시근로자 5명 이상을 사용하는 모든 사업 또는 사업장에 적용한다(근로기준법 제11조 제1항).'],['p',0,''],
+['h',2,'별개의 법인인 경우'],['h',3,'원칙'],['p',0,'법인격이 다른 기업은 특별한 사정이 없는 한 하나의 사업 또는 사업장을 구성할 수 없다.'],
+['h',3,'예외'],['h',4,'경영상 일체성과 유기적 관련성이 있는 경우'],['p',0,'실질적으로 동일한 경제적·사회적 활동 단위로 볼 수 있을 정도의 특수한 사정이 있으면 하나의 사업으로 본다.'],
+['h',4,'판단 기준'],['h',5,'업무의 동일성'],['p',0,'① 업무의 종류·성질·목적 ② 수행 방식·장소가 동일한지'],['h',5,'인사·노무관리'],['h',6,'통일적 행사 여부'],['p',0,'채용, 근로조건 결정, 해고 등이 동일한 경영진에 의해 행사되는지를 본다.']
+].map(([k,lv,t])=>({k,lv,t}))};
+
+let st;
+try{st=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!st||!Array.isArray(st.blocks)||!st.blocks.length)st={title:'',q:'',pt:14.5,blocks:[{k:'p',lv:0,t:''}]};
+let focusIdx=0;
+
+const $=s=>document.querySelector(s);
+const doc=$('#doc'),pagesEl=$('#pages');
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2600)};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+
+// 번호 계산
+// 손글씨처럼 위아래 가로획이 있는 로마 숫자 (em 단위 획 목록)
+function romanStr(n){const t=[[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']];let s='';for(const [v,r] of t)while(n>=v){s+=r;n-=v}return s}
+function romanGeo(n,sw){
+  const H=0.77-sw,EXT=0.08,GAP=0.27,VW=0.44,segs=[];let x=EXT;
+  [...romanStr(n)].forEach((c,i)=>{
+    if(i)x+=GAP;
+    if(c==='I')segs.push([x,0,x,H]);
+    else if(c==='V'){segs.push([x,0,x+VW/2,H],[x+VW/2,H,x+VW,0]);x+=VW}
+    else{segs.push([x,0,x+VW,H],[x+VW,0,x,H]);x+=VW}
+  });
+  const w=x+EXT;segs.push([0,0,w,0],[0,H,w,H]);
+  return {w,H,segs};
+}
+function romanSVG(n,bold){
+  const sw=bold?0.124:0.086,g=romanGeo(n,sw),p=sw/2;
+  return `<svg class="rn" viewBox="${-p} ${-p} ${g.w+sw} ${g.H+sw}" style="width:${g.w+sw}em;height:${g.H+sw}em" aria-label="${romanStr(n)}"><g stroke="currentColor" stroke-width="${sw}" stroke-linecap="square" fill="none">${g.segs.map(s=>`<line x1="${s[0]}" y1="${s[1]}" x2="${s[2]}" y2="${s[3]}"/>`).join('')}</g></svg>`;
+}
+function labelHTML(lv,n,bold=true){return lv===1&&n>=1&&n<=39?romanSVG(n,bold):label(lv,n)}
+function label(lv,n){
+  if(lv===1)return ROMAN[n-1]||String(n);
+  if(lv===2)return n+'.';
+  if(lv===3)return '('+n+')';
+  if(lv===4)return n+')';
+  if(lv===5)return '('+(GANA[n-1]||n)+')';
+  return (GANA[n-1]||n)+')';
+}
+function numbering(){
+  const c=[0,0,0,0,0,0,0];let cur=0;
+  return st.blocks.map(b=>{
+    if(b.k==='h'){c[b.lv]++;for(let i=b.lv+1;i<7;i++)c[i]=0;cur=b.lv;if(!b.n)b.n=c[b.lv];return {lab:label(b.lv,b.n),lv:b.lv,n:b.n}}
+    return {lab:'',lv:cur};
+  });
+}
+
+// 편집기
+const autosize=ta=>{ta.style.height='auto';ta.style.height=ta.scrollHeight+'px'};
+function renderEditor(){
+  const nums=numbering();
+  doc.innerHTML=st.blocks.map((b,i)=>{
+    const ind=(b.k==='h'?b.lv-1:nums[i].lv)*14;
+    return `<div class="row ${b.k}" data-i="${i}" style="padding-left:${ind}px"><span class="tag" title="눌러서 단계 바꾸기 (번호는 왼쪽 번호판에서 고르기)">${b.k==='h'?labelHTML(b.lv,b.n):(b.t?'본문':'빈 줄')}</span><textarea rows="1" spellcheck="false" placeholder="${b.k==='h'?'제목':'본문'}"></textarea></div>`;
+  }).join('');
+  doc.querySelectorAll('textarea').forEach((ta,i)=>{ta.value=st.blocks[i].t;autosize(ta)});
+  markBar();
+}
+function refreshTags(){
+  const nums=numbering();
+  doc.querySelectorAll('.row').forEach((r,i)=>{
+    const b=st.blocks[i];
+    r.className='row '+b.k;
+    r.style.paddingLeft=((b.k==='h'?b.lv-1:nums[i].lv)*14)+'px';
+    r.querySelector('.tag').innerHTML=b.k==='h'?labelHTML(b.lv,b.n):(b.t?'본문':'빈 줄');
+    r.querySelector('textarea').placeholder=b.k==='h'?'제목':'본문';
+  });
+  markBar();
+}
+function markBar(){
+  const b=st.blocks[focusIdx];
+  document.querySelectorAll('#pal .chip').forEach(c=>c.classList.toggle('on',!!b&&(b.k==='h'?(+c.dataset.lv===b.lv&&+c.dataset.n===b.n):c.dataset.lv==='0')));
+}
+function ta(i){return doc.querySelectorAll('textarea')[i]}
+function focusAt(i,pos){const t=ta(i);if(!t)return;t.focus();const p=pos==null?t.value.length:pos;t.setSelectionRange(p,p)}
+function changed(full){save();full?renderEditor():refreshTags();schedule()}
+function curHeadLv(i){for(let j=i;j>=0;j--)if(st.blocks[j].k==='h')return st.blocks[j].lv;return 0}
+function suggest(i,lv){for(let j=i-1;j>=0;j--){const x=st.blocks[j];if(x.k!=='h')continue;if(x.lv<lv)return 1;if(x.lv===lv)return (x.n||0)+1}return 1}
+function setLevel(i,lv,n){
+  const b=st.blocks[i];if(!b)return;
+  if(lv<=0){b.k='p';b.lv=0;delete b.n}else{lv=Math.min(6,lv);b.n=n||suggest(i,lv);b.k='h';b.lv=lv}
+  changed();
+}
+
+function splitLines(t){
+  const i=+t.closest('.row').dataset.i;
+  if(!t.value.includes('\n'))return false;
+  const caret=t.selectionStart,before=t.value.slice(0,caret).split('\n'),parts=t.value.split('\n');
+  st.blocks[i].t=parts[0];
+  st.blocks.splice(i+1,0,...parts.slice(1).map(x=>({k:'p',lv:0,t:x})));
+  const ti=i+before.length-1;focusIdx=ti;changed(true);focusAt(ti,before[before.length-1].length);
+  return true;
+}
+doc.addEventListener('input',e=>{
+  const t=e.target;if(t.tagName!=='TEXTAREA')return;
+  if(!e.isComposing&&splitLines(t))return;
+  const i=+t.closest('.row').dataset.i;
+  st.blocks[i].t=t.value.replace(/\n/g,' ');
+  autosize(t);
+  const tag=t.previousElementSibling;
+  if(st.blocks[i].k==='p')tag.textContent=st.blocks[i].t?'본문':'빈 줄';
+  save();schedule();
+});
+doc.addEventListener('compositionend',e=>{if(e.target.tagName==='TEXTAREA')setTimeout(()=>splitLines(e.target),0)});
+doc.addEventListener('focusin',e=>{const r=e.target.closest('.row');if(r){focusIdx=+r.dataset.i;markBar()}});
+doc.addEventListener('click',e=>{
+  const tag=e.target.closest('.tag');if(!tag)return;
+  const i=+tag.parentElement.dataset.i,b=st.blocks[i];
+  focusIdx=i;setLevel(i,b.k==='p'?Math.max(1,curHeadLv(i)):(b.lv>=6?0:b.lv+1));
+  focusAt(i);
+});
+doc.addEventListener('keydown',e=>{
+  const t=e.target;if(t.tagName!=='TEXTAREA')return;
+  const i=+t.closest('.row').dataset.i,b=st.blocks[i];
+  if((e.metaKey||e.ctrlKey)&&/^[0-6]$/.test(e.key)){e.preventDefault();setLevel(i,+e.key);return}
+  if(e.key==='Tab'){
+    e.preventDefault();
+    if(e.shiftKey){if(b.k==='h')setLevel(i,b.lv-1)}
+    else setLevel(i,b.k==='h'?b.lv+1:Math.max(1,curHeadLv(i)));
+    return;
+  }
+  if(e.isComposing||e.keyCode===229)return;
+  if(e.key==='Backspace'&&t.selectionStart===0&&t.selectionEnd===0){
+    if(b.k==='h'){e.preventDefault();setLevel(i,0);return}
+    if(i>0){
+      e.preventDefault();const prev=st.blocks[i-1],pos=prev.t.length;
+      prev.t+=b.t;st.blocks.splice(i,1);focusIdx=i-1;changed(true);focusAt(i-1,pos);
+    }
+    return;
+  }
+  if(e.key==='ArrowUp'&&t.selectionStart===0&&i>0){e.preventDefault();focusAt(i-1)}
+  if(e.key==='ArrowDown'&&t.selectionEnd===t.value.length&&i<st.blocks.length-1){e.preventDefault();focusAt(i+1,0)}
+});
+
+// 목차 번호판
+$('#palRows').innerHTML=[1,2,3,4,5,6].map(lv=>`<div class="prow">${[1,2,3,4,5].map(n=>`<button class="chip" type="button" data-lv="${lv}" data-n="${n}">${labelHTML(lv,n,false)}</button>`).join('')}</div>`).join('');
+function pick(lv,n,alt){
+  let i=focusIdx,b=st.blocks[i];
+  if(!b){st.blocks.push({k:'p',lv:0,t:''});i=st.blocks.length-1;b=st.blocks[i]}
+  if(lv===0){setLevel(i,0);focusAt(i);return}
+  if(alt||!b.t.trim()){b.k='h';b.lv=lv;b.n=n;focusIdx=i;changed(true);focusAt(i);return}
+  st.blocks.splice(i+1,0,{k:'h',lv,n,t:''});focusIdx=i+1;changed(true);focusAt(i+1);
+}
+$('#pal').addEventListener('mousedown',e=>{if(e.target.closest('.chip'))e.preventDefault()});
+$('#pal').addEventListener('click',e=>{const c=e.target.closest('.chip');if(c)pick(+c.dataset.lv,+c.dataset.n||0,e.altKey)});
+// 도구막대
+$('#circ').innerHTML=[...CIRC,...EXTRA].map(c=>`<button class="chip" type="button" data-ins="${c}">${c}</button>`).join('');
+$('#bar').addEventListener('mousedown',e=>{if(e.target.closest('.chip'))e.preventDefault()}); // 커서 유지
+$('#bar').addEventListener('click',e=>{
+  const c=e.target.closest('.chip');if(!c)return;
+  const t=ta(focusIdx);if(!t)return;
+  const ins=c.dataset.ins,s=t.selectionStart??t.value.length,en=t.selectionEnd??s;
+  t.focus();t.setRangeText(ins,s,en,'end');t.dispatchEvent(new Event('input',{bubbles:true}));
+});
+
+// 상단 입력
+const fT=$('#fTitle'),fQ=$('#fQ'),fP=$('#fPt');
+const loadMeta=()=>{fT.value=st.title||'';fQ.value=st.q||'';fP.value=String(st.pt||14.5)};
+fT.oninput=()=>{st.title=fT.value;save();schedule()};
+fQ.oninput=()=>{st.q=fQ.value;save();schedule()};
+fP.onchange=()=>{st.pt=+fP.value;save();schedule()};
+
+// 조판: 블록 → 답안지 줄
+const cv=document.createElement('canvas').getContext('2d');
+function measure(s,bold,pt){cv.font=`${bold?700:400} ${pt*96/72}px NB`;return cv.measureText(s).width/PX} // mm
+function wrap(text,maxmm,bold,pt){
+  const out=[];let line='';
+  const words=text.split(/(\s+)/).filter(w=>w!=='');
+  const push=()=>{out.push(line.replace(/\s+$/,''));line=''};
+  for(const w of words){
+    if(/^\s+$/.test(w)){if(line)line+=' ';continue}
+    if(measure(line+w,bold,pt)<=maxmm){line+=w;continue}
+    if(line.trim())push();
+    if(measure(w,bold,pt)<=maxmm){line=w;continue}
+    for(const ch of w){ if(measure(line+ch,bold,pt)>maxmm&&line){push()} line+=ch }
+  }
+  if(line.trim()||!out.length)out.push(line.replace(/\s+$/,''));
+  return out;
+}
+function layout(){
+  const pt=st.pt||14.5,k=pt/14.5,W={};for(const l in WBASE)W[l]=WBASE[l]*k;
+  const ind=lv=>{let s=0;for(let i=1;i<=lv;i++)s+=W[i];return s};
+  const inner=SHW-2*PAD,rows=[],nums=numbering();
+  if(st.q){wrap(st.q,inner,false,pt).forEach(t=>rows.push([{x:0,t}]));rows.push([])}
+  st.blocks.forEach((b,i)=>{
+    if(b.k==='h'){
+      const x0=ind(b.lv-1),x1=ind(b.lv),ls=wrap(b.t||' ',inner-x1,true,pt);
+      ls.forEach((t,j)=>rows.push(j?[{x:x1,t,b:1}]:[{x:x0,t:nums[i].lab,b:1,r:b.lv===1&&b.n<=39?b.n:0},{x:x1,t,b:1}]));
+    }else{
+      if(!b.t.trim()){rows.push([]);return}
+      const x=ind(nums[i].lv);wrap(b.t,inner-x,false,pt).forEach(t=>rows.push([{x,t}]));
+    }
+  });
+  const pages=[];for(let i=0;i<rows.length;i+=ROWS)pages.push(rows.slice(i,i+ROWS));
+  if(!pages.length)pages.push([]);
+  return {pages,pt,total:rows.length};
+}
+const esc=s=>s.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let L;
+function renderPreview(){
+  L=layout();
+  const w=Math.min(pagesEl.clientWidth||600,820),sc=w/(210*PX);
+  pagesEl.innerHTML=L.pages.map((rows,pi)=>{
+    const head=pi===0&&st.title?`<div class="tt"><span>판</span>${esc(st.title)}</div>`:'';
+    const body=rows.map((r,ri)=>r.map(s=>`<div class="r${s.b?' b':''}" style="left:${20+PAD+s.x}mm;top:${30+ri*ROW}mm;height:${ROW}mm;line-height:${ROW}mm;font-size:${L.pt}pt">${s.r?romanSVG(s.r,true):esc(s.t)}</div>`).join('')).join('');
+    return `<div class="pw" style="width:${w}px;height:${w*297/210}px"><div class="pg" style="transform:scale(${sc})">${head}<div class="sh" style="height:${ROWS*ROW}mm"></div>${body}<div class="pn">${pi+1} / ${L.pages.length}</div></div></div>`;
+  }).join('');
+  $('#pvInfo').innerHTML=`답안지 ${L.pages.length}면 · ${L.total}줄 사용 (한 면 ${ROWS}줄)`;
+}
+let tm;function schedule(){clearTimeout(tm);tm=setTimeout(renderPreview,120)}
+new ResizeObserver(schedule).observe(pagesEl);
+
+// PDF
+let fontB64=null;
+async function loadFonts(){
+  if(fontB64)return fontB64;
+  const get=async u=>{const r=await fetch(u);if(!r.ok)throw new Error(u);const buf=new Uint8Array(await r.arrayBuffer());let s='';for(let i=0;i<buf.length;i+=0x8000)s+=String.fromCharCode.apply(null,buf.subarray(i,i+0x8000));return btoa(s)};
+  fontB64=await Promise.all([get('NanumBarunGothic.ttf'),get('NanumBarunGothicBold.ttf')]);
+  return fontB64;
+}
+async function buildPdf(){
+  const [r,b]=await loadFonts();
+  const {jsPDF}=window.jspdf;
+  const d=new jsPDF({unit:'mm',format:'a4',orientation:'p'});
+  d.addFileToVFS('NB.ttf',r);d.addFont('NB.ttf','NB','normal');
+  d.addFileToVFS('NBB.ttf',b);d.addFont('NBB.ttf','NB','bold');
+  const lay=layout(),pt=lay.pt,base=ROW/2+pt*25.4/72*0.36;
+  lay.pages.forEach((rows,pi)=>{
+    if(pi)d.addPage();
+    if(pi===0&&st.title){
+      d.setFont('NB','bold');d.setFontSize(16);d.setTextColor(200,16,46);
+      const bw=measure('판',true,16),y=16+7+16*25.4/72*0.36;
+      d.setDrawColor(200,16,46);d.setLineWidth(0.42);
+      d.rect(20,y-16*25.4/72*0.86,bw+2.1,16*25.4/72*1.12);
+      d.text('판',21.05,y);d.text(st.title,20+bw+2.1+1.6,y);
+    }
+    d.setDrawColor(68,68,68);d.setLineWidth(0.26);d.rect(20,30,SHW,ROWS*ROW);
+    d.setTextColor(17,17,17);d.setFontSize(pt);
+    rows.forEach((row,ri)=>row.forEach(s=>{
+      const x=20+PAD+s.x,y=30+ri*ROW+base;
+      if(s.r){const g=romanGeo(s.r,0.124),em=pt*25.4/72,sw=0.124*em,top=y-(g.H+0.124/2)*em;
+        d.setDrawColor(17,17,17);d.setLineWidth(sw);d.setLineCap('square');
+        g.segs.forEach(q=>d.line(x+sw/2+q[0]*em,top+q[1]*em,x+sw/2+q[2]*em,top+q[3]*em));return}
+      d.setFont('NB',s.b?'bold':'normal');d.text(s.t,x,y)}));
+  });
+  return d;
+}
+const fname=()=>((st.title||'답안')+(st.q?'_'+st.q.replace(/[\[\]\.]/g,'').trim():'')).replace(/[\\/:*?"<>|]+/g,'').replace(/\s+/g,'_')+'.pdf';
+let dl=null;
+if(window.claude&&claude.use)claude.use('downloads').then(x=>{dl=x}).catch(()=>{});
+$('#bPdf').addEventListener('click',async()=>{
+  const btn=$('#bPdf');btn.disabled=true;btn.textContent='만드는 중…';
+  try{
+    const d=await buildPdf(),blob=d.output('blob'),name=fname();
+    if(dl){
+      try{await dl.save({filename:name,data:blob});toast('PDF를 저장했어요')}
+      catch(err){toast(err&&err.code==='declined'?'저장을 취소했어요':'저장하지 못했어요 ('+(err&&err.code||'오류')+')')}
+    }else{
+      const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();
+      toast('PDF를 내려받았어요');
+    }
+  }catch(err){console.error(err);toast('PDF를 만들지 못했어요')}
+  btn.disabled=false;btn.textContent='PDF 저장';
+});
+window.__buildPdf=buildPdf; // 점검용
+
+// 새 답안 / 예시 (확인창 대신 두 번 누르기)
+let armed=null;
+const twice=(btn,msg,fn)=>{if(armed===btn){armed=null;btn.textContent=btn.dataset.o;fn();return}
+  if(armed){armed.textContent=armed.dataset.o}armed=btn;btn.dataset.o=btn.dataset.o||btn.textContent;btn.textContent=msg;
+  setTimeout(()=>{if(armed===btn){armed=null;btn.textContent=btn.dataset.o}},3000)};
+$('#bNew').onclick=e=>twice(e.currentTarget,'지우려면 한 번 더',()=>{st={title:'',q:'',pt:st.pt||14.5,blocks:[{k:'p',lv:0,t:''}]};focusIdx=0;loadMeta();changed(true);focusAt(0)});
+$('#bSample').onclick=e=>twice(e.currentTarget,'바꾸려면 한 번 더',()=>{st=JSON.parse(JSON.stringify(SAMPLE));focusIdx=0;loadMeta();changed(true)});
+
+loadMeta();renderEditor();renderPreview();
+document.fonts.load('400 16px NB').then(()=>document.fonts.load('700 16px NB')).then(renderPreview).catch(()=>{});
+}
+</script>
+</body>
+</html>
