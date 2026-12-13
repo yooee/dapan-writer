@@ -71,6 +71,7 @@ main{display:grid;grid-template-columns:236px minmax(0,1fr) minmax(0,1fr);min-he
 .over{color:var(--acc);font-weight:700}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:10px 16px;border-radius:8px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.on{opacity:1}
+.drop{position:fixed;inset:0;z-index:20;display:none;place-items:center;background:rgba(200,55,30,.12);border:4px dashed var(--acc);pointer-events:none}.drop.on{display:grid}.drop span{background:var(--panel);color:var(--acc);font-weight:700;font-size:20px;padding:16px 24px;border-radius:12px}
 dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);width:min(560px,94vw);padding:16px}
 dialog::backdrop{background:rgba(0,0,0,.35)}
 .lh{display:flex;justify-content:space-between;align-items:center;font-size:18px}
@@ -126,7 +127,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
     <p class="help">
       왼쪽 <b>목차 번호</b>에서 원하는 번호를 직접 골라요 · <kbd>Enter</kbd> 새 줄 · <kbd>Shift</kbd>+<kbd>Enter</kbd> 같은 문단에서 다음 줄로 · <kbd>Tab</kbd> 한 단계 아래로 · <kbd>Shift</kbd>+<kbd>Tab</kbd> 한 단계 위로 (Ⅰ에서 한 번 더 누르면 본문)<br>
       단축키로 바꾸면 이어지는 번호가 제안돼요 (본문 줄에서 <kbd>Tab</kbd>: 같은 단계 다음 번호) · 빈 본문 줄은 답안지의 빈 줄이 됩니다<br>
-      왼쪽 <b>다음 장으로 넘기기</b>를 누르면 그 아래부터 새 장에 써져요 (맨 처음에 누르면 둘째 장부터 시작)<br>쓰는 내용은 <b>답안 목록</b>에 자동 저장되고, <b>파일로 저장</b>으로 따로 보관할 수 있어요
+      왼쪽 <b>다음 장으로 넘기기</b>를 누르면 그 아래부터 새 장에 써져요 (맨 처음에 누르면 둘째 장부터 시작)<br>쓰는 내용은 <b>답안 목록</b>에 자동 저장되고, <b>파일로 저장</b>으로 따로 보관할 수 있어요 (저장한 파일은 화면에 끌어다 놓아도 불러와져요)
     </p>
   </section>
   <section class="pv">
@@ -135,6 +136,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
   </section>
 </main>
 <div class="toast" id="toast"></div>
+<div class="drop" id="drop"><span>답안 파일을 여기에 놓으면 불러와요</span></div>
 <script src="jspdf.umd.min.js"></script>
 <script>
 {
@@ -498,8 +500,15 @@ $('#bExport').onclick=async()=>{
   if(await saveFile(name,new Blob([body],{type:'application/json'})))toast('답안 파일을 저장했어요');
 };
 $('#bImport').onclick=()=>$('#fileIn').click();
-$('#fileIn').onchange=async e=>{
-  const f=e.target.files[0];e.target.value='';if(!f)return;
+$('#fileIn').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)loadFile(f)};
+let dragN=0;
+const dz=$('#drop');
+const hasFile=e=>[...(e.dataTransfer&&e.dataTransfer.types||[])].includes('Files');
+document.addEventListener('dragenter',e=>{if(!hasFile(e))return;e.preventDefault();dragN++;dz.classList.add('on')});
+document.addEventListener('dragover',e=>{if(hasFile(e))e.preventDefault()});
+document.addEventListener('dragleave',e=>{if(!hasFile(e))return;dragN=Math.max(0,dragN-1);if(!dragN)dz.classList.remove('on')});
+document.addEventListener('drop',e=>{if(!hasFile(e))return;e.preventDefault();dragN=0;dz.classList.remove('on');const f=e.dataTransfer.files[0];if(f)loadFile(f)});
+async function loadFile(f){
   try{
     const j=JSON.parse(await f.text()),d=j&&j.doc?j.doc:j;
     if(!d||!Array.isArray(d.blocks))throw 0;
@@ -508,7 +517,7 @@ $('#fileIn').onchange=async e=>{
     if(!clean.blocks.length)clean.blocks=[{k:'p',lv:0,t:''}];
     save();openDoc(clean);toast('“'+autoName(clean)+'”을 불러왔어요');
   }catch(err){toast('답안 파일이 아니에요')}
-};
+}
 
 save();loadMeta();renderEditor();renderPreview();
 document.fonts.load('400 16px NB').then(()=>document.fonts.load('700 16px NB')).then(renderPreview).catch(()=>{});
