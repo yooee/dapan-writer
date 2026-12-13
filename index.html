@@ -51,7 +51,7 @@ main{display:grid;grid-template-columns:236px minmax(0,1fr) minmax(0,1fr);min-he
 .row.pb .pbl{flex:1;text-align:center;font-size:13px;color:var(--acc);border-top:2px dashed var(--acc);margin:14px 8px 4px;padding-top:4px}
 .row.pb:focus-within .pbl{background:var(--soft)}
 .row{position:relative}
-.row textarea{flex:1;border:0;resize:none;background:transparent;padding:6px 8px;border-radius:6px;font-size:16px;line-height:1.5;overflow:hidden;min-height:36px;word-break:keep-all}
+.row textarea{flex:1;border:0;resize:none;background:transparent;padding:6px 8px;border-radius:6px;font-size:16px;line-height:1.5;overflow:hidden;min-height:36px;word-break:break-all}
 .row textarea:focus{background:var(--soft);outline:none}
 .row.h textarea{font-weight:700}
 .row textarea::placeholder{color:var(--mute);opacity:.6}
@@ -348,16 +348,12 @@ fP.onchange=()=>{st.pt=+fP.value;save();schedule()};
 // 조판: 블록 → 답안지 줄
 const cv=document.createElement('canvas').getContext('2d');
 function measure(s,bold,pt){cv.font=`${bold?700:400} ${pt*96/72}px NB`;return cv.measureText(s).width/PX} // mm
-function wrap(text,maxmm,bold,pt){
+function wrap(text,maxmm,bold,pt){ // 글자 단위 줄바꿈 (끊고 싶은 곳은 Shift+Enter)
   const out=[];let line='';
-  const words=text.split(/(\s+)/).filter(w=>w!=='');
-  const push=()=>{out.push(line.replace(/\s+$/,''));line=''};
-  for(const w of words){
-    if(/^\s+$/.test(w)){if(line)line+=' ';continue}
-    if(measure(line+w,bold,pt)<=maxmm){line+=w;continue}
-    if(line.trim())push();
-    if(measure(w,bold,pt)<=maxmm){line=w;continue}
-    for(const ch of w){ if(measure(line+ch,bold,pt)>maxmm&&line){push()} line+=ch }
+  for(const ch of text){
+    if(!line&&ch===' '&&out.length)continue; // 줄 맨 앞 띄어쓰기는 버림
+    if(line&&measure(line+ch,bold,pt)>maxmm){out.push(line.replace(/\s+$/,''));line=ch===' '?'':ch;continue}
+    line+=ch;
   }
   if(line.trim()||!out.length)out.push(line.replace(/\s+$/,''));
   return out;
