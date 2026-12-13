@@ -516,6 +516,17 @@ async function loadFile(f){
 }
 
 save();loadMeta();renderEditor();renderPreview();
+// 함께 배포된 답안(bundled.json)을 한 번만 목록에 추가 (지운 답안은 다시 넣지 않음)
+fetch('bundled.json',{cache:'no-store'}).then(r=>r.ok?r.json():[]).then(list=>{
+  if(!Array.isArray(list))return;
+  let seen=[];try{seen=JSON.parse(localStorage.getItem('dapan-imported-v1'))||[]}catch(e){}
+  const add=list.filter(d=>d&&d.id&&Array.isArray(d.blocks)&&!seen.includes(d.id)&&!lib.some(x=>x.id===d.id));
+  if(!add.length)return;
+  add.slice().reverse().forEach(d=>lib.unshift({id:d.id,name:autoName(d),updated:Date.now(),named:1,data:d}));
+  seen.push(...add.map(d=>d.id));
+  try{localStorage.setItem(LIB,JSON.stringify(lib));localStorage.setItem('dapan-imported-v1',JSON.stringify(seen))}catch(e){}
+  toast('새 답안 '+add.length+'개를 목록에 추가했어요');
+}).catch(()=>{});
 document.fonts.load('400 16px NB').then(()=>document.fonts.load('700 16px NB')).then(renderPreview).catch(()=>{});
 }
 </script>
