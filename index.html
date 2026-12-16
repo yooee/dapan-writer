@@ -56,6 +56,14 @@ main>.ed,main>.pv{overflow:hidden}
 .row.pb{justify-content:flex-end;min-height:0}
 .row.pb .pbx{font-size:12.5px;color:var(--mute);background:none;border:1px solid transparent;border-radius:6px;padding:2px 8px;cursor:pointer;min-height:28px}
 .row.pb .pbx:hover,.row.pb:focus-within .pbx{border-color:var(--line);color:var(--acc)}
+.note .doc{overflow:auto;padding:10px 8px 24px}
+.npage{width:max-content;min-width:100%}
+.ncols{display:grid;gap:0;margin:0 -8px;grid-template-columns:repeat(var(--cols,2),var(--colw,340px))}
+.ncol{padding:4px 8px 18px;min-height:120px;border-left:1px dashed var(--line)}
+.ncol:first-child{border-left:0}
+.note .row .tx{font-size:14.5px}
+.note .tag{width:44px}
+.nch{font-size:12px;color:var(--mute);padding:2px 4px 4px;user-select:none}
 .psep{display:flex;align-items:baseline;gap:8px;margin:0 -8px;padding:6px 14px 5px;background:var(--bg);border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:13px;color:var(--mute);user-select:none}
 .psep b{color:var(--ink);font-size:14px}
 .psep.first{margin-top:-10px;border-top:0;border-radius:10px 10px 0 0}
@@ -299,10 +307,11 @@ function setSel(el,s,e=s){
 const tagOf=b=>b.k==='h'?labelHTML(b.lv,b.n):b.k==='pb'?'':(b.t?'본문':'빈 줄');
 function renderEditor(){
   const nums=numbering();
-  doc.innerHTML=st.blocks.map((b,i)=>{
+  const html=st.blocks.map((b,i)=>{
     const ind=(b.k==='h'?b.lv-1:nums[i].lv)*14;
     return `<div class="row ${b.k}" data-i="${i}" style="padding-left:${ind}px"><span class="tag" title="눌러서 단계 바꾸기 (번호는 왼쪽 번호판에서 고르기)">${tagOf(b)}</span>${b.k==='pb'?'<div class="tx" tabindex="0" aria-label="장 나눔"></div><button class="pbx" type="button" tabindex="-1" title="이 장 나눔을 지우면 아래 글이 앞 장에 이어 붙어요">장 나눔 지우기 ✕</button>':`<div class="tx" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" data-ph="${b.k==='h'?'제목':'본문'}">${runsHTML(runsOf(b))}</div>`}</div>`;
-  }).join('');
+  });
+  if(NOTE){doc.innerHTML=html.join('');noteArrange(true)}else doc.innerHTML=html.join('');
   markBar();
 }
 function refreshTags(){
@@ -506,7 +515,7 @@ function noteLayout(){
   const ind=lv=>{let s=0;for(let i=1;i<=lv;i++)s+=W[i];return s};
   const cols=+st.cols||2,colW=(210-N_IN-N_OUT-N_GAP*(cols-1))/cols,lh=pt*MM*1.62,nums=numbering();
   const lines=[]; // {segs, gb(앞 여백), keep(다음 줄과 붙이기)} | {brk} | {sp}
-  st.blocks.forEach((b,i)=>{
+  const addB=(b,i)=>{
     if(b.k==='pb'){lines.push({brk:1});return}
     const sp=splitLines(runsOf(b));
     if(b.k==='h'){
@@ -516,22 +525,25 @@ function noteLayout(){
       if(!b.t.trim()){lines.push({sp:1});return}
       const x=ind(nums[i].lv);sp.flatMap(q=>runsText(q).trim()?wrapRuns(q,colW-x,false,pt):[[]]).forEach(rs=>lines.push(rs.length?{segs:[{x,rs}]}:{sp:1}));
     }
-  });
-  const pages=[];let col=cols,y=0;
+  };
+  st.blocks.forEach((b,i)=>{const s0=lines.length;addB(b,i);for(let k=s0;k<lines.length;k++)lines[k].bi=i});
+  const pages=[],pos=[];let col=cols,y=0;
+  const mark=l=>{if(l.bi!=null&&!pos[l.bi])pos[l.bi]={p:pages.length-1,c:col}};
   const newCol=()=>{col++;if(col>=cols){pages.push([]);col=0}y=0};
   newCol();
   lines.forEach((l,i)=>{
-    if(l.brk){if(y>0||col>0){col=cols-1;newCol()}return}
-    if(l.sp){if(y>0)y+=lh*.5;return}
+    if(l.brk){mark(l);if(y>0||col>0){col=cols-1;newCol()}return}
+    if(l.sp){mark(l);if(y>0)y+=lh*.5;return}
     let gb=y>0?(l.gb||0):0;
     const need=gb+lh+(l.keep&&lines[i+1]&&lines[i+1].segs?lh:0);
     if(y+need>N_H+.01&&y>0){newCol();gb=0}
-    y+=gb;
+    mark(l);y+=gb;
     const pi=pages.length-1,left=pi%2?N_OUT:N_IN,cx=left+col*(colW+N_GAP);
     l.segs.forEach(s=>pages[pi].push({...s,x:cx+s.x,y:N_TOP+y}));
     y+=lh;
   });
-  return {pages,pt,lh,cols,colW};
+  st.blocks.forEach((b,i)=>{if(!pos[i])pos[i]=i?{...pos[i-1]}:{p:0,c:0}});
+  return {pages,pt,lh,cols,colW,pos};
 }
 const noteRules=(pi,lay)=>{const left=pi%2?N_OUT:N_IN,xs=[];for(let c=1;c<lay.cols;c++)xs.push(left+c*(lay.colW+N_GAP)-N_GAP/2);return xs};
 function renderNotePreview(){
@@ -574,6 +586,30 @@ document.querySelector('.helpbox').addEventListener('toggle',syncHead); // 쓰�
 let pvBase='';
 function pageNow(){const ps=pagesEl.children;if(!ps.length)return;const h=ps[0].offsetHeight+16,i=Math.min(ps.length,Math.round(pagesEl.scrollTop/h)+1);$('#pvInfo').innerHTML=pvBase+` · <b>${i} / ${ps.length}</b>면 보는 중`}
 pagesEl.addEventListener('scroll',()=>requestAnimationFrame(pageNow));
+// 정리 노트: 쓰는 칸도 쪽 → 단 칸으로 나눔 (줄 요소를 그대로 옮겨서 커서 유지)
+let composing=false,arrangePending=false,noteKey='';
+doc.addEventListener('compositionstart',()=>{composing=true});
+doc.addEventListener('compositionend',()=>{composing=false;if(arrangePending)setTimeout(()=>noteArrange(),0)});
+function setColW(){if(!NOTE)return;const c=+st.cols||2;doc.style.setProperty('--colw',Math.max(330,Math.floor((doc.clientWidth-2)/c))+'px')} // 칸이 좁으면 좌우 스크롤
+function noteArrange(force){
+  if(!NOTE)return;
+  if(composing){arrangePending=true;return}
+  arrangePending=false;
+  const lay=noteLayout(),cols=lay.cols,np=Math.max(1,lay.pages.length);
+  const key=cols+'|'+np+'|'+lay.pos.map(q=>q.p+'.'+q.c).join(',');
+  if(!force&&key===noteKey&&doc.querySelector('.npage'))return;
+  noteKey=key;doc.style.setProperty('--cols',cols);setColW();
+  const rows=[...doc.querySelectorAll('.row')],act=document.activeElement,actTx=act&&doc.contains(act)&&act.classList.contains('tx')?act:null,sel=actTx?selOf(actTx):null;
+  const frag=document.createDocumentFragment(),cells=[];
+  for(let p=0;p<np;p++){
+    const pg=document.createElement('section');pg.className='npage';
+    pg.innerHTML=`<div class="psep${p?'':' first'}" aria-hidden="true"><b>${p+1}쪽</b><span>${p%2?'뒷면':'앞면'}</span></div><div class="ncols">${Array.from({length:cols},(_,c)=>`<div class="ncol"><div class="nch">${c+1}단</div></div>`).join('')}</div>`;
+    cells.push([...pg.querySelectorAll('.ncol')]);frag.append(pg);
+  }
+  rows.forEach((r,i)=>{const q=lay.pos[i]||{p:0,c:0};(cells[Math.min(q.p,np-1)]||cells[0])[Math.min(q.c,cols-1)].append(r)});
+  doc.innerHTML='';doc.append(frag);
+  if(actTx&&document.activeElement!==actTx){actTx.focus({preventScroll:true});if(sel)setSel(actTx,sel.s,sel.e)}
+}
 // 쓰는 칸을 답안지 면처럼 나눠 보이기 (줄 사이에 '1면, 2면…' 칸 머리를 끼워 넣음: 쓰는 중인 줄은 건드리지 않음)
 function placeSeps(lay){
   doc.querySelectorAll('.psep').forEach(e=>e.remove());
@@ -593,7 +629,7 @@ function placeSeps(lay){
 }
 let L;
 function renderPreview(){
-  if(NOTE){doc.querySelectorAll('.psep').forEach(e=>e.remove());renderNotePreview();return}
+  if(NOTE){noteArrange();renderNotePreview();return}
   L=layout();
   const w=fitW(),sc=w/(210*PX);
   pagesEl.innerHTML=L.pages.map((rows,pi)=>{
@@ -734,6 +770,7 @@ async function loadFile(f){
 // 화면 모드
 $(NOTE?'#tabN':'#tabA').classList.add('on');$(NOTE?'#tabN':'#tabA').setAttribute('aria-current','page');
 if(NOTE){
+  document.body.classList.add('note');new ResizeObserver(setColW).observe(doc);
   document.title='정리 노트';
   $('#bList').textContent='노트 목록';$('#bNew').textContent='새 노트';$('#bTake').hidden=false;
   $('#lib .lh b').textContent='노트 목록';$('#bSample').parentElement.hidden=true;
