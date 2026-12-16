@@ -65,9 +65,8 @@ main>.ed,main>.pv{overflow:hidden}
 .help{margin:4px 2px 0;font-size:13px;color:var(--mute);line-height:1.7}
 .help kbd{font:12px NB,sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;background:var(--panel)}
 .pv{padding:16px;position:relative;display:flex;flex-direction:column}
-.pvhead{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-size:13px;color:var(--mute)}
-.pages{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;display:grid;gap:16px;justify-items:center;align-content:start}
-.pages .pw{scroll-snap-align:start;flex:none}
+.pvhead{display:flex;align-items:flex-end;gap:10px;padding-bottom:14px;box-sizing:border-box;font-size:13px;color:var(--mute)}
+.pages{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;display:grid;gap:16px;justify-items:center;align-content:start;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px}
 .pvhead{flex:none}
 .pw{position:relative;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.25)}
 .pg{position:absolute;left:0;top:0;width:210mm;height:297mm;background:#fff;color:#111;font-family:NB,sans-serif;transform-origin:0 0}
@@ -560,7 +559,9 @@ function drawSeg(d,s,x,y,pt){
   }
 }
 // 미리보기: 한 면이 칸 안에 딱 맞게 (그 안에서 스크롤로 넘김)
-function fitW(){const cw=pagesEl.clientWidth||600,ch=pagesEl.clientHeight||800;return Math.max(160,Math.floor(Math.min(cw-4,ch*210/297)))}
+function fitW(){const cw=(pagesEl.clientWidth||600)-24;return Math.max(160,Math.floor(Math.min(cw,900)))} // 상자 폭에 꽉 차게
+function syncHead(){const m=document.querySelector('.meta'),h=document.querySelector('.pvhead');if(m&&h&&m.offsetHeight)h.style.height=(m.offsetHeight+12)+'px';const hb=document.querySelector('.helpbox');if(hb)pagesEl.style.marginBottom=(hb.offsetHeight+8)+'px'}
+document.querySelector('.helpbox').addEventListener('toggle',syncHead); // 쓰는 칸과 위아래 맞춤
 let pvBase='';
 function pageNow(){const ps=pagesEl.children;if(!ps.length)return;const h=ps[0].offsetHeight+16,i=Math.min(ps.length,Math.round(pagesEl.scrollTop/h)+1);$('#pvInfo').innerHTML=pvBase+` · <b>${i} / ${ps.length}</b>면 보는 중`}
 pagesEl.addEventListener('scroll',()=>requestAnimationFrame(pageNow));
@@ -577,7 +578,7 @@ function renderPreview(){
   pvBase=`답안지 ${L.pages.length}면 · ${L.total}줄 사용 (한 면 ${ROWS}줄)`;pageNow();
 }
 let tm;function schedule(){clearTimeout(tm);tm=setTimeout(renderPreview,120)}
-new ResizeObserver(schedule).observe(pagesEl);
+new ResizeObserver(()=>{syncHead();schedule()}).observe(pagesEl);
 
 // PDF
 let fontB64=null;
