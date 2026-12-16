@@ -53,8 +53,13 @@ main>.ed,main>.pv{overflow:hidden}
 .rn{vertical-align:baseline;overflow:visible}
 .row.pb{align-items:center;padding-left:0!important}
 .row.pb .tx{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0}
-.row.pb .pbl{flex:1;text-align:center;font-size:13px;color:var(--acc);border-top:2px dashed var(--acc);margin:14px 8px 4px;padding-top:4px}
-.row.pb:focus-within .pbl{background:var(--soft)}
+.row.pb{justify-content:flex-end;min-height:0}
+.row.pb .pbx{font-size:12.5px;color:var(--mute);background:none;border:1px solid transparent;border-radius:6px;padding:2px 8px;cursor:pointer;min-height:28px}
+.row.pb .pbx:hover,.row.pb:focus-within .pbx{border-color:var(--line);color:var(--acc)}
+.psep{display:flex;align-items:baseline;gap:8px;margin:0 -8px;padding:6px 14px 5px;background:var(--bg);border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:13px;color:var(--mute);user-select:none}
+.psep b{color:var(--ink);font-size:14px}
+.psep.first{margin-top:-10px;border-top:0;border-radius:10px 10px 0 0}
+.psep:not(.first){margin-top:12px;margin-bottom:6px;border-top:0;box-shadow:0 -12px 0 0 var(--bg)}
 .row{position:relative}
 .row .tx{flex:1;background:transparent;padding:6px 8px;border-radius:6px;font-size:16px;line-height:1.5;min-height:36px;white-space:pre-wrap;word-break:break-all;outline:none;cursor:text}
 .row .tx:focus{background:var(--soft)}
@@ -149,7 +154,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
     <details class="helpbox"><summary>사용법 보기</summary><p class="help">
       왼쪽 <b>목차 번호</b>에서 원하는 번호를 직접 골라요 · <kbd>Enter</kbd> 새 줄 · <kbd>Shift</kbd>+<kbd>Enter</kbd> 같은 문단에서 다음 줄로 · <kbd>Tab</kbd> 한 단계 아래로 · <kbd>Shift</kbd>+<kbd>Tab</kbd> 한 단계 위로 (Ⅰ에서 한 번 더 누르면 본문)<br>
       단축키로 바꾸면 이어지는 번호가 제안돼요 (본문 줄에서 <kbd>Tab</kbd>: 같은 단계 다음 번호) · 빈 본문 줄은 답안지의 빈 줄이 됩니다<br>
-      왼쪽 <b>다음 장으로 넘기기</b>를 누르면 그 아래부터 새 장에 써져요 (맨 처음에 누르면 둘째 장부터 시작)<br>글자를 끌어서 고른 뒤 위쪽 <b>굵게</b>(<kbd>⌘</kbd>+<kbd>B</kbd>)나 <b>색</b>을 누르면 서식이 들어가요<br>쓰는 내용은 <b>답안 목록</b>에 자동 저장되고, <b>파일로 저장</b>으로 따로 보관할 수 있어요 (저장한 파일은 화면에 끌어다 놓아도 불러와져요)
+      쓰는 칸도 답안지처럼 1면, 2면으로 나뉘어 보여요 · 왼쪽 <b>다음 장으로 넘기기</b>를 누르면 그 아래부터 새 면에 써져요 (맨 처음에 누르면 둘째 면부터 시작)<br>글자를 끌어서 고른 뒤 위쪽 <b>굵게</b>(<kbd>⌘</kbd>+<kbd>B</kbd>)나 <b>색</b>을 누르면 서식이 들어가요<br>쓰는 내용은 <b>답안 목록</b>에 자동 저장되고, <b>파일로 저장</b>으로 따로 보관할 수 있어요 (저장한 파일은 화면에 끌어다 놓아도 불러와져요)
     </p></details>
   </section>
   <section class="pv">
@@ -296,7 +301,7 @@ function renderEditor(){
   const nums=numbering();
   doc.innerHTML=st.blocks.map((b,i)=>{
     const ind=(b.k==='h'?b.lv-1:nums[i].lv)*14;
-    return `<div class="row ${b.k}" data-i="${i}" style="padding-left:${ind}px"><span class="tag" title="눌러서 단계 바꾸기 (번호는 왼쪽 번호판에서 고르기)">${tagOf(b)}</span>${b.k==='pb'?'<div class="tx" tabindex="0" aria-label="다음 장으로 넘김"></div><span class="pbl">여기서 다음 장으로 넘어가요</span>':`<div class="tx" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" data-ph="${b.k==='h'?'제목':'본문'}">${runsHTML(runsOf(b))}</div>`}</div>`;
+    return `<div class="row ${b.k}" data-i="${i}" style="padding-left:${ind}px"><span class="tag" title="눌러서 단계 바꾸기 (번호는 왼쪽 번호판에서 고르기)">${tagOf(b)}</span>${b.k==='pb'?'<div class="tx" tabindex="0" aria-label="장 나눔"></div><button class="pbx" type="button" tabindex="-1" title="이 장 나눔을 지우면 아래 글이 앞 장에 이어 붙어요">장 나눔 지우기 ✕</button>':`<div class="tx" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" data-ph="${b.k==='h'?'제목':'본문'}">${runsHTML(runsOf(b))}</div>`}</div>`;
   }).join('');
   markBar();
 }
@@ -375,6 +380,8 @@ doc.addEventListener('input',e=>{const el=e.target.closest&&e.target.closest('.t
 doc.addEventListener('compositionend',e=>{const el=e.target.closest&&e.target.closest('.tx');if(el)setTimeout(()=>sync(el),0)});
 doc.addEventListener('focusin',e=>{const r=e.target.closest('.row');if(r){focusIdx=+r.dataset.i;markBar()}});
 doc.addEventListener('click',e=>{
+  const x=e.target.closest('.pbx');
+  if(x){const i=+x.closest('.row').dataset.i;st.blocks.splice(i,1);if(!st.blocks.length)st.blocks.push({k:'p',lv:0,t:''});const j=Math.max(0,i-1);focusIdx=j;changed(true);focusAt(j);toast('장 나눔을 지웠어요');return}
   const tag=e.target.closest('.tag');if(!tag)return;
   const i=+tag.parentElement.dataset.i,b=st.blocks[i];
   focusIdx=i;setLevel(i,b.k==='p'?Math.max(1,curHeadLv(i)):(b.lv>=6?0:b.lv+1));
@@ -469,7 +476,9 @@ function layout(){
   const pt=st.pt||14.5,k=pt/14.5,W={};for(const l in WBASE)W[l]=WBASE[l]*k;
   const ind=lv=>{let s=0;for(let i=1;i<=lv;i++)s+=W[i];return s};
   const inner=SHW-2*PAD,rows=[],nums=numbering();
+  const start=[];
   st.blocks.forEach((b,i)=>{
+    start[i]=rows.length;
     if(b.k==='pb'){const r=rows.length%ROWS;if(rows.length===0||r)for(let k=0;k<(rows.length===0?ROWS:ROWS-r);k++)rows.push([]);return}
     const lines=splitLines(runsOf(b));
     if(b.k==='h'){
@@ -482,7 +491,7 @@ function layout(){
   });
   const pages=[];for(let i=0;i<rows.length;i+=ROWS)pages.push(rows.slice(i,i+ROWS));
   if(!pages.length)pages.push([]);
-  return {pages,pt,total:rows.length};
+  return {pages,pt,total:rows.length,start};
 }
 const esc=s=>s.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const segHTML=s=>s.r?romanSVG(s.r,true):s.rs?s.rs.map(([t,bo,c])=>bo||c?`<span style="${bo?'font-weight:700;':''}${c?'color:'+c:''}">${esc(t)}</span>`:esc(t)).join(''):esc(s.t);
@@ -565,9 +574,26 @@ document.querySelector('.helpbox').addEventListener('toggle',syncHead); // 쓰�
 let pvBase='';
 function pageNow(){const ps=pagesEl.children;if(!ps.length)return;const h=ps[0].offsetHeight+16,i=Math.min(ps.length,Math.round(pagesEl.scrollTop/h)+1);$('#pvInfo').innerHTML=pvBase+` · <b>${i} / ${ps.length}</b>면 보는 중`}
 pagesEl.addEventListener('scroll',()=>requestAnimationFrame(pageNow));
+// 쓰는 칸을 답안지 면처럼 나눠 보이기 (줄 사이에 '1면, 2면…' 칸 머리를 끼워 넣음: 쓰는 중인 줄은 건드리지 않음)
+function placeSeps(lay){
+  doc.querySelectorAll('.psep').forEach(e=>e.remove());
+  const rowsEl=doc.querySelectorAll('.row'),used=p=>{const r=lay.pages[p]||[];let n=0;r.forEach((x,j)=>{if(x.length)n=j+1});return n};
+  let last=-1;
+  st.blocks.forEach((b,i)=>{
+    let pg=Math.floor((lay.start[i]||0)/ROWS);
+    if(b.k==='pb'&&lay.start[i]%ROWS===0&&lay.start[i]>0)pg--; // 면 끝에 딱 맞은 장 나눔은 앞 면 소속
+    if(i===0)pg=0;
+    if(pg<=last||!rowsEl[i])return;
+    const mid=i>0&&lay.start[i]%ROWS!==0&&st.blocks[i-1].k!=='pb';
+    const d=document.createElement('div');d.className='psep'+(i===0?' first':'');d.setAttribute('aria-hidden','true');
+    d.innerHTML=`<b>${pg+1}면</b><span>${used(pg)}/${ROWS}줄 사용${mid?' · 앞 문단이 이어짐':''}</span>`;
+    rowsEl[i].before(d);
+    last=pg;
+  });
+}
 let L;
 function renderPreview(){
-  if(NOTE){renderNotePreview();return}
+  if(NOTE){doc.querySelectorAll('.psep').forEach(e=>e.remove());renderNotePreview();return}
   L=layout();
   const w=fitW(),sc=w/(210*PX);
   pagesEl.innerHTML=L.pages.map((rows,pi)=>{
@@ -575,6 +601,7 @@ function renderPreview(){
     const body=rows.map((r,ri)=>r.map(s=>`<div class="r${s.b?' b':''}" style="left:${20+PAD+s.x}mm;top:${30+ri*ROW}mm;height:${ROW}mm;line-height:${ROW}mm;font-size:${L.pt}pt">${segHTML(s)}</div>`).join('')).join('');
     return `<div class="pw" style="width:${w}px;height:${w*297/210}px"><div class="pg" style="transform:scale(${sc})">${head}<div class="sh" style="height:${ROWS*ROW}mm"></div>${body}<div class="pn">${pi+1} / ${L.pages.length}</div></div></div>`;
   }).join('');
+  placeSeps(L);
   pvBase=`답안지 ${L.pages.length}면 · ${L.total}줄 사용 (한 면 ${ROWS}줄)`;pageNow();
 }
 let tm;function schedule(){clearTimeout(tm);tm=setTimeout(renderPreview,120)}
