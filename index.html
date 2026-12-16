@@ -39,11 +39,13 @@ main>.pal,main>.ed,main>.pv{height:100%;overflow:auto;overscroll-behavior:contai
 .prow{display:flex;gap:4px;margin-bottom:6px}
 .prow .chip{flex:1;min-width:0;padding:0 2px;font-size:15px}
 .chip.wide{width:100%;margin-top:4px}
-.ed{padding:16px;border-right:1px solid var(--line)}
+.ed{padding:16px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:0}
+main>.ed,main>.pv{overflow:hidden}
+.ed>.meta,.ed>.helpbox{flex:none}
 .meta{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr);gap:8px;margin-bottom:12px}
 .meta label{font-size:12.5px;color:var(--mute);display:grid;gap:3px}
 .meta input,.meta select{height:40px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:0 10px;font-size:16px}
-.doc{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 8px 40px}
+.doc{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 8px 40px}
 .row{display:flex;align-items:flex-start;gap:6px;padding:1px 0}
 .tag{flex:none;width:58px;text-align:right;padding-top:7px;font-size:13px;color:var(--mute);cursor:pointer;user-select:none;border-radius:6px}
 .tag:hover{color:var(--acc)}
@@ -59,11 +61,14 @@ main>.pal,main>.ed,main>.pv{height:100%;overflow:auto;overscroll-behavior:contai
 .row.h .tx{font-weight:700}
 .row .tx:empty::before{content:attr(data-ph);color:var(--mute);opacity:.6;pointer-events:none}
 .chip.fb{padding:0 10px;font-size:14px}.chip.fc{padding:0 9px;font-size:14px;display:inline-flex;align-items:center;gap:5px}.chip.fc i{width:12px;height:12px;border-radius:3px;display:inline-block}
-.help{margin:12px 2px 0;font-size:13px;color:var(--mute);line-height:1.7}
+.helpbox{margin-top:8px;font-size:13px;color:var(--mute)}.helpbox summary{cursor:pointer;padding:4px 2px;min-height:28px}.helpbox[open] .help{max-height:28vh;overflow:auto}
+.help{margin:4px 2px 0;font-size:13px;color:var(--mute);line-height:1.7}
 .help kbd{font:12px NB,sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;background:var(--panel)}
-.pv{padding:16px;position:relative}
+.pv{padding:16px;position:relative;display:flex;flex-direction:column}
 .pvhead{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-size:13px;color:var(--mute)}
-.pages{display:grid;gap:16px;justify-items:center}
+.pages{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;display:grid;gap:16px;justify-items:center;align-content:start}
+.pages .pw{scroll-snap-align:start;flex:none}
+.pvhead{flex:none}
 .pw{position:relative;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.25)}
 .pg{position:absolute;left:0;top:0;width:210mm;height:297mm;background:#fff;color:#111;font-family:NB,sans-serif;transform-origin:0 0}
 .pg .tt{position:absolute;left:20mm;top:16mm;height:14mm;line-height:14mm;color:#c8102e;font-size:16pt;font-weight:700;white-space:nowrap}
@@ -94,7 +99,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 .lf{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
 .cur{font-size:14px;color:var(--mute);max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
-@media print{html,body{height:auto;overflow:visible;display:block}header,.bar,.ed,.pal,.pvhead,.toast{display:none!important}main{display:block}main>.pv{height:auto;overflow:visible}.pv{padding:0}.pages{gap:0;display:block}.pw{box-shadow:none;width:210mm!important;height:297mm!important;break-after:page}.pg{transform:none!important}@page{size:A4;margin:0}}
+@media print{html,body{height:auto;overflow:visible;display:block}header,.bar,.ed,.pal,.pvhead,.toast{display:none!important}main{display:block}main>.pv{height:auto;overflow:visible}.pages{overflow:visible;height:auto}.pv{padding:0}.pages{gap:0;display:block}.pw{box-shadow:none;width:210mm!important;height:297mm!important;break-after:page}.pg{transform:none!important}@page{size:A4;margin:0}}
 </style>
 </head>
 <body>
@@ -142,11 +147,11 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
       <label>글자 크기<select id="fPt"><option>13</option><option>13.5</option><option>14</option><option selected>14.5</option><option>15</option><option>15.5</option><option>16</option><option>16.5</option><option>17</option><option>17.5</option><option>18</option><option>18.5</option><option>19</option><option>19.5</option><option>20</option></select></label>
     </div>
     <div class="doc" id="doc"></div>
-    <p class="help">
+    <details class="helpbox"><summary>사용법 보기</summary><p class="help">
       왼쪽 <b>목차 번호</b>에서 원하는 번호를 직접 골라요 · <kbd>Enter</kbd> 새 줄 · <kbd>Shift</kbd>+<kbd>Enter</kbd> 같은 문단에서 다음 줄로 · <kbd>Tab</kbd> 한 단계 아래로 · <kbd>Shift</kbd>+<kbd>Tab</kbd> 한 단계 위로 (Ⅰ에서 한 번 더 누르면 본문)<br>
       단축키로 바꾸면 이어지는 번호가 제안돼요 (본문 줄에서 <kbd>Tab</kbd>: 같은 단계 다음 번호) · 빈 본문 줄은 답안지의 빈 줄이 됩니다<br>
-      왼쪽 <b>다음 장으로 넘기기</b>를 누르면 그 아래부터 새 장에 써져요 (맨 처음에 누르면 둘째 장부터 시작)<br>쓰는 내용은 <b>답안 목록</b>에 자동 저장되고, <b>파일로 저장</b>으로 따로 보관할 수 있어요 (저장한 파일은 화면에 끌어다 놓아도 불러와져요)
-    </p>
+      왼쪽 <b>다음 장으로 넘기기</b>를 누르면 그 아래부터 새 장에 써져요 (맨 처음에 누르면 둘째 장부터 시작)<br>글자를 끌어서 고른 뒤 위쪽 <b>굵게</b>(<kbd>⌘</kbd>+<kbd>B</kbd>)나 <b>색</b>을 누르면 서식이 들어가요<br>쓰는 내용은 <b>답안 목록</b>에 자동 저장되고, <b>파일로 저장</b>으로 따로 보관할 수 있어요 (저장한 파일은 화면에 끌어다 놓아도 불러와져요)
+    </p></details>
   </section>
   <section class="pv">
     <div class="pvhead"><span id="pvInfo">미리보기</span></div>
@@ -522,14 +527,14 @@ function noteLayout(){
 }
 const noteRules=(pi,lay)=>{const left=pi%2?N_OUT:N_IN,xs=[];for(let c=1;c<lay.cols;c++)xs.push(left+c*(lay.colW+N_GAP)-N_GAP/2);return xs};
 function renderNotePreview(){
-  const lay=noteLayout(),w=Math.min(pagesEl.clientWidth||600,820),sc=w/(210*PX);
+  const lay=noteLayout(),w=fitW(),sc=w/(210*PX);
   pagesEl.innerHTML=lay.pages.map((items,pi)=>{
     const rules=noteRules(pi,lay).map(x=>`<div class="cr" style="left:${x}mm;top:${N_TOP}mm;height:${N_H}mm"></div>`).join('');
     const body=items.map(s=>`<div class="r${s.b?' b':''}" style="left:${s.x}mm;top:${s.y}mm;height:${lay.lh}mm;line-height:${lay.lh}mm;font-size:${lay.pt}pt">${segHTML(s)}</div>`).join('');
     const pn=pi%2?`left:${N_OUT}mm`:`right:${N_OUT}mm`;
     return `<div class="pw" style="width:${w}px;height:${w*297/210}px"><div class="pg" style="transform:scale(${sc})">${rules}${body}<div class="npn" style="${pn}">${pi+1}</div></div></div>`;
   }).join('');
-  $('#pvInfo').innerHTML=`A4 ${lay.pages.length}쪽 (양면 인쇄 시 종이 ${Math.ceil(lay.pages.length/2)}장) · ${lay.cols}단`;
+  pvBase=`A4 ${lay.pages.length}쪽 (양면 인쇄 시 종이 ${Math.ceil(lay.pages.length/2)}장) · ${lay.cols}단`;pageNow();
 }
 function drawNotePdf(d){
   const lay=noteLayout(),pt=lay.pt,base=lay.lh/2+pt*MM*0.36;
@@ -554,17 +559,22 @@ function drawSeg(d,s,x,y,pt){
     x+=measure(t,bold,pt);
   }
 }
+// 미리보기: 한 면이 칸 안에 딱 맞게 (그 안에서 스크롤로 넘김)
+function fitW(){const cw=pagesEl.clientWidth||600,ch=pagesEl.clientHeight||800;return Math.max(160,Math.floor(Math.min(cw-4,ch*210/297)))}
+let pvBase='';
+function pageNow(){const ps=pagesEl.children;if(!ps.length)return;const h=ps[0].offsetHeight+16,i=Math.min(ps.length,Math.round(pagesEl.scrollTop/h)+1);$('#pvInfo').innerHTML=pvBase+` · <b>${i} / ${ps.length}</b>면 보는 중`}
+pagesEl.addEventListener('scroll',()=>requestAnimationFrame(pageNow));
 let L;
 function renderPreview(){
   if(NOTE){renderNotePreview();return}
   L=layout();
-  const w=Math.min(pagesEl.clientWidth||600,820),sc=w/(210*PX);
+  const w=fitW(),sc=w/(210*PX);
   pagesEl.innerHTML=L.pages.map((rows,pi)=>{
     const head=pi===0&&st.title?`<div class="tt"><span>판</span>${esc(st.title)}</div>`:'';
     const body=rows.map((r,ri)=>r.map(s=>`<div class="r${s.b?' b':''}" style="left:${20+PAD+s.x}mm;top:${30+ri*ROW}mm;height:${ROW}mm;line-height:${ROW}mm;font-size:${L.pt}pt">${segHTML(s)}</div>`).join('')).join('');
     return `<div class="pw" style="width:${w}px;height:${w*297/210}px"><div class="pg" style="transform:scale(${sc})">${head}<div class="sh" style="height:${ROWS*ROW}mm"></div>${body}<div class="pn">${pi+1} / ${L.pages.length}</div></div></div>`;
   }).join('');
-  $('#pvInfo').innerHTML=`답안지 ${L.pages.length}면 · ${L.total}줄 사용 (한 면 ${ROWS}줄)`;
+  pvBase=`답안지 ${L.pages.length}면 · ${L.total}줄 사용 (한 면 ${ROWS}줄)`;pageNow();
 }
 let tm;function schedule(){clearTimeout(tm);tm=setTimeout(renderPreview,120)}
 new ResizeObserver(schedule).observe(pagesEl);
