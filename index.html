@@ -72,7 +72,7 @@ main>.pal,main>.ed,main>.pv{height:100%;overflow:auto;overscroll-behavior:contai
 .pg .r{position:absolute;white-space:nowrap}
 .pg .r.b{font-weight:700}
 .pg .cr{position:absolute;border-left:.2mm solid #bbb}
-.pg .npn{position:absolute;bottom:7mm;font-size:8pt;color:#888}
+.pg .npn{position:absolute;bottom:4.2mm;font-size:7pt;line-height:1;color:#888}
 .tabs{display:flex;gap:4px;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:3px}
 .tabs a{display:flex;align-items:center;min-height:36px;padding:0 14px;border-radius:7px;color:var(--mute);text-decoration:none;font-weight:700;font-size:16px}
 .tabs a.on{background:var(--panel);color:var(--acc);box-shadow:0 1px 2px rgba(0,0,0,.15)}
@@ -483,9 +483,13 @@ function layout(){
 const esc=s=>s.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const segHTML=s=>s.r?romanSVG(s.r,true):s.rs?s.rs.map(([t,bo,c])=>bo||c?`<span style="${bo?'font-weight:700;':''}${c?'color:'+c:''}">${esc(t)}</span>`:esc(t)).join(''):esc(s.t);
 // ── 정리 노트: A4 양면·다단 조판 ──
-const MM=25.4/72,N_TOP=14,N_BOT=16,N_IN=20,N_OUT=12,N_GAP=7,N_H=297-N_TOP-N_BOT;
+const MM=25.4/72,N_TOP=5,N_BOT=5,N_IN=5,N_OUT=5,N_GAP=6,N_PN=4,N_H=297-N_TOP-N_BOT-N_PN; // 여백 0.5cm, 아래 4mm는 쪽 번호 자리
 function noteLayout(){
-  const pt=st.pt||9.5,k=pt/14.5,W={};for(const l in WBASE)W[l]=WBASE[l]*k;
+  const pt=st.pt||9.5,k=pt/14.5,W={};
+  for(const l in WBASE){ // 번호와 글 사이 간격을 답안지의 반으로
+    let lw=0;for(let n=1;n<=5;n++)lw=Math.max(lw,+l===1?romanGeo(n).w*pt*MM:measure(label(+l,n),true,pt));
+    const w=WBASE[l]*k;W[l]=w>lw?lw+(w-lw)/2:w;
+  }
   const ind=lv=>{let s=0;for(let i=1;i<=lv;i++)s+=W[i];return s};
   const cols=+st.cols||2,colW=(210-N_IN-N_OUT-N_GAP*(cols-1))/cols,lh=pt*MM*1.62,nums=numbering();
   const lines=[]; // {segs, gb(앞 여백), keep(다음 줄과 붙이기)} | {brk} | {sp}
@@ -535,8 +539,8 @@ function drawNotePdf(d){
     noteRules(pi,lay).forEach(x=>d.line(x,N_TOP,x,N_TOP+N_H));
     d.setFontSize(pt);
     items.forEach(s=>drawSeg(d,s,s.x,s.y+base,pt));
-    d.setFont('NB','normal');d.setFontSize(8);d.setTextColor(136,136,136);
-    if(pi%2)d.text(String(pi+1),N_OUT,297-9);else d.text(String(pi+1),210-N_OUT,297-9,{align:'right'});
+    d.setFont('NB','normal');d.setFontSize(7);d.setTextColor(136,136,136);
+    if(pi%2)d.text(String(pi+1),N_OUT,297-N_BOT-.6);else d.text(String(pi+1),210-N_OUT,297-N_BOT-.6,{align:'right'});
   });
 }
 function drawSeg(d,s,x,y,pt){
@@ -701,7 +705,7 @@ if(NOTE){
   const cl=document.createElement('label');cl.innerHTML='단 수<select id="fCols"><option value="2">2단</option><option value="3">3단</option></select>';
   $('.meta').append(cl);$('.meta').style.gridTemplateColumns='minmax(0,3fr) minmax(0,1fr) minmax(0,1fr)';
   const fC=$('#fCols');fC.onchange=()=>{st.cols=+fC.value;save();schedule()};
-  $('.help').innerHTML=`A4 양면 인쇄용 정리 노트예요. 앞면은 왼쪽, 뒷면은 오른쪽 여백이 넓어서(묶는 쪽) 양면으로 뽑아 철하기 좋아요.<br>왼쪽 <b>목차 번호</b>에서 번호를 골라요 · <kbd>Enter</kbd> 새 줄 · <kbd>Shift</kbd>+<kbd>Enter</kbd> 같은 문단에서 다음 줄로 · <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> 단계 바꾸기<br>글자를 끌어서 고른 뒤 위쪽 <b>굵게</b>(<kbd>⌘</kbd>+<kbd>B</kbd>)나 <b>색</b>을 누르면 서식이 들어가요<br><b>답안 가져오기</b>로 답안 작성기에 쓴 답안을 노트 끝에 붙일 수 있어요 · <b>다음 쪽으로 넘기기</b>를 누르면 그 아래부터 새 쪽에서 시작해요`;
+  $('.help').innerHTML=`A4 양면 인쇄용 정리 노트예요. 위아래·양옆 여백 0.5cm로 꽉 채워 뽑아요.<br>왼쪽 <b>목차 번호</b>에서 번호를 골라요 · <kbd>Enter</kbd> 새 줄 · <kbd>Shift</kbd>+<kbd>Enter</kbd> 같은 문단에서 다음 줄로 · <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> 단계 바꾸기<br>글자를 끌어서 고른 뒤 위쪽 <b>굵게</b>(<kbd>⌘</kbd>+<kbd>B</kbd>)나 <b>색</b>을 누르면 서식이 들어가요<br><b>답안 가져오기</b>로 답안 작성기에 쓴 답안을 노트 끝에 붙일 수 있어요 · <b>다음 쪽으로 넘기기</b>를 누르면 그 아래부터 새 쪽에서 시작해요`;
 }
 const tk=$('#take'),takeList=$('#takeList');let takeSrc=[];
 async function openTake(){
