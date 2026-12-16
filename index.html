@@ -59,8 +59,16 @@ main>.ed,main>.pv{overflow:hidden}
 .note .doc{overflow:auto;padding:10px 8px 24px}
 .npage{width:max-content;min-width:100%}
 .ncols{display:grid;gap:0;margin:0 -8px;grid-template-columns:repeat(var(--cols,2),var(--colw,340px))}
-.ncol{padding:4px 8px 18px;min-height:120px;border-left:1px dashed var(--line)}
+.note .doc{background:transparent;border:0;padding:0 2px 16px}
+.npage{background:var(--panel);border:1px solid var(--line);border-radius:10px;margin-bottom:16px;overflow:hidden}
+.npage .psep.first{margin:0;border-radius:0;border-bottom:1px solid var(--line)}
+.ncols{margin:0}
+.ncol{padding:4px 8px 18px;min-height:220px;border-left:1px solid var(--line)}
 .ncol:first-child{border-left:0}
+.nch{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.nch b{color:var(--ink)}
+.ovn{color:var(--acc);font-weight:700}
+.psep .grow{flex:1}
+.pg .novf{position:absolute;text-align:center;font-size:7pt;color:#c8371e;background:#fff3f0}
 .note .row .tx{font-size:14.5px}
 .note .tag{width:44px}
 .nch{font-size:12px;color:var(--mute);padding:2px 4px 4px;user-select:none}
@@ -129,7 +137,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 </header>
 <dialog id="take">
   <div class="lh"><b>답안 가져오기</b><button class="btn" id="takeClose" type="button">닫기</button></div>
-  <p class="lnote">답안 작성기에 있는 답안을 골라 지금 노트 맨 끝에 붙여요. 답안지용 줄바꿈·빈 줄·[문제] 줄·다음 장 표시는 빼고, 목차와 굵게·색은 그대로 가져와요.</p>
+  <p class="lnote">답안 작성기에 있는 답안을 골라 지금 쓰고 있는 단 끝에 붙여요. 답안지용 줄바꿈·빈 줄·[문제] 줄·다음 장 표시는 빼고, 목차와 굵게·색은 그대로 가져와요.</p>
   <div id="takeList"></div>
 </dialog>
 <dialog id="lib">
@@ -306,12 +314,14 @@ function setSel(el,s,e=s){
 // 편집기
 const tagOf=b=>b.k==='h'?labelHTML(b.lv,b.n):b.k==='pb'?'':(b.t?'본문':'빈 줄');
 function renderEditor(){
+  normNote();
   const nums=numbering();
   const html=st.blocks.map((b,i)=>{
     const ind=(b.k==='h'?b.lv-1:nums[i].lv)*14;
+    if(NOTE&&MK(b.k))return `<div class="row ${b.k}" data-i="${i}" hidden><span class="tag"></span><div class="tx"></div></div>`;
     return `<div class="row ${b.k}" data-i="${i}" style="padding-left:${ind}px"><span class="tag" title="눌러서 단계 바꾸기 (번호는 왼쪽 번호판에서 고르기)">${tagOf(b)}</span>${b.k==='pb'?'<div class="tx" tabindex="0" aria-label="장 나눔"></div><button class="pbx" type="button" tabindex="-1" title="이 장 나눔을 지우면 아래 글이 앞 장에 이어 붙어요">장 나눔 지우기 ✕</button>':`<div class="tx" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" data-ph="${b.k==='h'?'제목':'본문'}">${runsHTML(runsOf(b))}</div>`}</div>`;
   });
-  if(NOTE){doc.innerHTML=html.join('');noteArrange(true)}else doc.innerHTML=html.join('');
+  if(NOTE)noteBuild(html);else doc.innerHTML=html.join('');
   markBar();
 }
 function refreshTags(){
@@ -390,6 +400,8 @@ doc.addEventListener('compositionend',e=>{const el=e.target.closest&&e.target.cl
 doc.addEventListener('focusin',e=>{const r=e.target.closest('.row');if(r){focusIdx=+r.dataset.i;markBar()}});
 doc.addEventListener('click',e=>{
   const x=e.target.closest('.pbx');
+  if(x&&x.dataset.mv){const [pp,cc]=x.dataset.mv.split(',').map(Number);moveOverflow(pp,cc);return}
+  if(x&&x.dataset.del!=null){if(x.dataset.arm){delPage(+x.dataset.del)}else{x.dataset.arm=1;x.textContent='한 번 더 누르면 지워요';setTimeout(()=>{if(x.isConnected){delete x.dataset.arm;x.textContent='이 쪽 지우기'}},3000)}return}
   if(x){const i=+x.closest('.row').dataset.i;st.blocks.splice(i,1);if(!st.blocks.length)st.blocks.push({k:'p',lv:0,t:''});const j=Math.max(0,i-1);focusIdx=j;changed(true);focusAt(j);toast('장 나눔을 지웠어요');return}
   const tag=e.target.closest('.tag');if(!tag)return;
   const i=+tag.parentElement.dataset.i,b=st.blocks[i];
@@ -418,6 +430,7 @@ doc.addEventListener('keydown',e=>{
   const p=selOf(t)||{s:0,e:0};
   if(e.key==='Backspace'&&p.s===0&&p.e===0){
     if(b.k==='h'){e.preventDefault();setLevel(i,0);return}
+    if(NOTE&&i>0&&MK(st.blocks[i-1].k)){e.preventDefault();return} // 단 처음에서는 앞 단과 합치지 않음
     if(i>0&&st.blocks[i-1].k==='pb'){e.preventDefault();st.blocks.splice(i-1,1);focusIdx=i-1;changed(true);focusAt(i-1,0);return}
     if(i>0){
       e.preventDefault();sync(t);const prev=st.blocks[i-1],pos=prev.t.length;
@@ -425,6 +438,7 @@ doc.addEventListener('keydown',e=>{
     }
     return;
   }
+  if(NOTE&&(e.key==='ArrowUp'&&p.s===0&&i>0&&MK(st.blocks[i-1].k)||e.key==='ArrowDown'&&p.e===b.t.length&&i<st.blocks.length-1&&MK(st.blocks[i+1].k)))return; // 단 안에서만 이동
   if(e.key==='ArrowUp'&&p.s===0&&i>0){e.preventDefault();focusAt(i-1)}
   if(e.key==='ArrowDown'&&p.e===b.t.length&&i<st.blocks.length-1){e.preventDefault();focusAt(i+1,0)}
 });
@@ -445,7 +459,7 @@ function pick(lv,n,alt){
   st.blocks.splice(i+1,0,{k:'h',lv,n,t:''});focusIdx=i+1;changed(true);focusAt(i+1);
 }
 $('#pal').addEventListener('mousedown',e=>{if(e.target.closest('.chip'))e.preventDefault()});
-$('#pal').addEventListener('click',e=>{const c=e.target.closest('.chip');if(c&&c.id==='bPb'){insertPb();return}if(c)pick(+c.dataset.lv,+c.dataset.n||0,e.altKey)});
+$('#pal').addEventListener('click',e=>{const c=e.target.closest('.chip');if(c&&c.id==='bPb'){NOTE?addPage():insertPb();return}if(c)pick(+c.dataset.lv,+c.dataset.n||0,e.altKey)});
 // 도구막대: 서식 + 원문자
 $('#fmt').innerHTML=`<button class="chip fb" type="button" data-f="b" title="굵게 (⌘B)"><b>가</b> 굵게</button>`+
   COLORS.map(([n,c])=>`<button class="chip fc" type="button" data-f="c" data-c="${c}" title="${n} 글씨"><i style="background:${c}"></i>${n}</button>`).join('')+
@@ -516,7 +530,8 @@ function noteLayout(){
   const cols=+st.cols||2,colW=(210-N_IN-N_OUT-N_GAP*(cols-1))/cols,lh=pt*MM*1.62,nums=numbering();
   const lines=[]; // {segs, gb(앞 여백), keep(다음 줄과 붙이기)} | {brk} | {sp}
   const addB=(b,i)=>{
-    if(b.k==='pb'){lines.push({brk:1});return}
+    if(b.k==='pb'){lines.push({brk:'p'});return}
+    if(b.k==='cb'){lines.push({brk:'c'});return}
     const sp=splitLines(runsOf(b));
     if(b.k==='h'){
       const x0=ind(b.lv-1),x1=ind(b.lv),ls=sp.flatMap(q=>wrapRuns(q,colW-x1,true,pt));
@@ -527,23 +542,23 @@ function noteLayout(){
     }
   };
   st.blocks.forEach((b,i)=>{const s0=lines.length;addB(b,i);for(let k=s0;k<lines.length;k++)lines[k].bi=i});
-  const pages=[],pos=[];let col=cols,y=0;
+  const pages=[[]],pos=[],ovf=[[]],ovb=[[]];let col=0,y=0;
   const mark=l=>{if(l.bi!=null&&!pos[l.bi])pos[l.bi]={p:pages.length-1,c:col}};
-  const newCol=()=>{col++;if(col>=cols){pages.push([]);col=0}y=0};
-  newCol();
   lines.forEach((l,i)=>{
-    if(l.brk){mark(l);if(y>0||col>0){col=cols-1;newCol()}return}
-    if(l.sp){mark(l);if(y>0)y+=lh*.5;return}
-    let gb=y>0?(l.gb||0):0;
-    const need=gb+lh+(l.keep&&lines[i+1]&&lines[i+1].segs?lh:0);
-    if(y+need>N_H+.01&&y>0){newCol();gb=0}
-    mark(l);y+=gb;
-    const pi=pages.length-1,left=pi%2?N_OUT:N_IN,cx=left+col*(colW+N_GAP);
+    const pi=pages.length-1;
+    if(l.brk==='c'){mark(l);col++;y=0;return}
+    if(l.brk==='p'){mark(l);pages.push([]);ovf.push([]);ovb.push([]);col=0;y=0;return}
+    mark(l);
+    if(l.sp){if(y>0)y+=lh*.5;return}
+    const gb=y>0?(l.gb||0):0;
+    if(y+gb+lh>N_H+.01){ovf[pi][col]=(ovf[pi][col]||0)+1;if(ovb[pi][col]==null)ovb[pi][col]=l.bi;return} // 넘침
+    y+=gb;
+    const left=pi%2?N_OUT:N_IN,cx=left+col*(colW+N_GAP);
     l.segs.forEach(s=>pages[pi].push({...s,x:cx+s.x,y:N_TOP+y}));
     y+=lh;
   });
   st.blocks.forEach((b,i)=>{if(!pos[i])pos[i]=i?{...pos[i-1]}:{p:0,c:0}});
-  return {pages,pt,lh,cols,colW,pos};
+  return {pages,pt,lh,cols,colW,pos,ovf,ovb};
 }
 const noteRules=(pi,lay)=>{const left=pi%2?N_OUT:N_IN,xs=[];for(let c=1;c<lay.cols;c++)xs.push(left+c*(lay.colW+N_GAP)-N_GAP/2);return xs};
 function renderNotePreview(){
@@ -551,8 +566,9 @@ function renderNotePreview(){
   pagesEl.innerHTML=lay.pages.map((items,pi)=>{
     const rules=noteRules(pi,lay).map(x=>`<div class="cr" style="left:${x}mm;top:${N_TOP}mm;height:${N_H}mm"></div>`).join('');
     const body=items.map(s=>`<div class="r${s.b?' b':''}" style="left:${s.x}mm;top:${s.y}mm;height:${lay.lh}mm;line-height:${lay.lh}mm;font-size:${lay.pt}pt">${segHTML(s)}</div>`).join('');
-    const pn=pi%2?`left:${N_OUT}mm`:`right:${N_OUT}mm`;
-    return `<div class="pw" style="width:${w}px;height:${w*297/210}px"><div class="pg" style="transform:scale(${sc})">${rules}${body}<div class="npn" style="${pn}">${pi+1}</div></div></div>`;
+    const pn=pi%2?`left:${N_OUT}mm`:`right:${N_OUT}mm`,left=pi%2?N_OUT:N_IN;
+    const ov=(lay.ovf[pi]||[]).map((n,c)=>n?`<div class="novf" style="left:${left+c*(lay.colW+N_GAP)}mm;width:${lay.colW}mm;top:${N_TOP+N_H-1}mm">▼ ${n}줄 넘침 (인쇄 안 됨)</div>`:'').join('');
+    return `<div class="pw" style="width:${w}px;height:${w*297/210}px"><div class="pg" style="transform:scale(${sc})">${rules}${body}${ov}<div class="npn" style="${pn}">${pi+1}</div></div></div>`;
   }).join('');
   pvBase=`A4 ${lay.pages.length}쪽 (양면 인쇄 시 종이 ${Math.ceil(lay.pages.length/2)}장) · ${lay.cols}단`;pageNow();
 }
@@ -586,29 +602,55 @@ document.querySelector('.helpbox').addEventListener('toggle',syncHead); // 쓰�
 let pvBase='';
 function pageNow(){const ps=pagesEl.children;if(!ps.length)return;const h=ps[0].offsetHeight+16,i=Math.min(ps.length,Math.round(pagesEl.scrollTop/h)+1);$('#pvInfo').innerHTML=pvBase+` · <b>${i} / ${ps.length}</b>면 보는 중`}
 pagesEl.addEventListener('scroll',()=>requestAnimationFrame(pageNow));
-// 정리 노트: 쓰는 칸도 쪽 → 단 칸으로 나눔 (줄 요소를 그대로 옮겨서 커서 유지)
-let composing=false,arrangePending=false,noteKey='';
-doc.addEventListener('compositionstart',()=>{composing=true});
-doc.addEventListener('compositionend',()=>{composing=false;if(arrangePending)setTimeout(()=>noteArrange(),0)});
-function setColW(){if(!NOTE)return;const c=+st.cols||2;doc.style.setProperty('--colw',Math.max(330,Math.floor((doc.clientWidth-2)/c))+'px')} // 칸이 좁으면 좌우 스크롤
-function noteArrange(force){
+// 정리 노트: 쪽마다 따로 떨어진 상자, 그 안에 단마다 따로 쓰는 칸 (단 나눔 cb·쪽 나눔 pb로 구분)
+const MK=k=>k==='pb'||k==='cb';
+function normNote(){ // 모든 쪽이 단 수만큼 칸을 갖도록 정리
   if(!NOTE)return;
-  if(composing){arrangePending=true;return}
-  arrangePending=false;
-  const lay=noteLayout(),cols=lay.cols,np=Math.max(1,lay.pages.length);
-  const key=cols+'|'+np+'|'+lay.pos.map(q=>q.p+'.'+q.c).join(',');
-  if(!force&&key===noteKey&&doc.querySelector('.npage'))return;
-  noteKey=key;doc.style.setProperty('--cols',cols);setColW();
-  const rows=[...doc.querySelectorAll('.row')],act=document.activeElement,actTx=act&&doc.contains(act)&&act.classList.contains('tx')?act:null,sel=actTx?selOf(actTx):null;
-  const frag=document.createDocumentFragment(),cells=[];
-  for(let p=0;p<np;p++){
-    const pg=document.createElement('section');pg.className='npage';
-    pg.innerHTML=`<div class="psep${p?'':' first'}" aria-hidden="true"><b>${p+1}쪽</b><span>${p%2?'뒷면':'앞면'}</span></div><div class="ncols">${Array.from({length:cols},(_,c)=>`<div class="ncol"><div class="nch">${c+1}단</div></div>`).join('')}</div>`;
-    cells.push([...pg.querySelectorAll('.ncol')]);frag.append(pg);
-  }
-  rows.forEach((r,i)=>{const q=lay.pos[i]||{p:0,c:0};(cells[Math.min(q.p,np-1)]||cells[0])[Math.min(q.c,cols-1)].append(r)});
-  doc.innerHTML='';doc.append(frag);
-  if(actTx&&document.activeElement!==actTx){actTx.focus({preventScroll:true});if(sel)setSel(actTx,sel.s,sel.e)}
+  const cols=+st.cols||2,pages=[[[]]];
+  st.blocks.forEach(b=>{const pg=pages[pages.length-1];if(b.k==='pb')pages.push([[]]);else if(b.k==='cb')pg.push([]);else pg[pg.length-1].push(b)});
+  pages.forEach(pg=>{while(pg.length>cols){const ex=pg.pop();pg[pg.length-1].push(...ex)}while(pg.length<cols)pg.push([]);pg.forEach(c=>{if(!c.length)c.push({k:'p',lv:0,t:''})})});
+  st.blocks=pages.flatMap((pg,pi)=>[...(pi?[{k:'pb',lv:0,t:''}]:[]),...pg.flatMap((c,ci)=>[...(ci?[{k:'cb',lv:0,t:''}]:[]),...c])]);
+}
+function colRange(i){ // i번째 줄이 든 단의 [처음, 끝] 줄 번호
+  let a=i,z=i;while(a>0&&!MK(st.blocks[a-1].k))a--;while(z<st.blocks.length-1&&!MK(st.blocks[z+1].k))z++;return [a,z];
+}
+function setColW(){if(!NOTE)return;const c=+st.cols||2;doc.style.setProperty('--colw',Math.max(330,Math.floor((doc.clientWidth-2)/c))+'px')} // 칸이 좁으면 좌우 스크롤
+function noteBuild(html){
+  const cols=+st.cols||2;doc.style.setProperty('--cols',cols);setColW();
+  let out='',p=0,c=0;const np=st.blocks.filter(b=>b.k==='pb').length+1;
+  const open=()=>`<section class="npage" data-p="${p}"><div class="psep first" aria-hidden="true"><b>${p+1}쪽</b><span>${p%2?'뒷면':'앞면'}</span><span class="grow"></span>${np>1?`<button class="pbx" type="button" data-del="${p}">이 쪽 지우기</button>`:''}</div><div class="ncols">`;
+  const colOpen=()=>`<div class="ncol" data-p="${p}" data-c="${c}"><div class="nch"><b>${c+1}단</b><span class="nov"></span></div>`;
+  out+=open()+colOpen();
+  st.blocks.forEach((b,i)=>{
+    if(b.k==='cb'){out+=html[i]+'</div>';c++;out+=colOpen();return}
+    if(b.k==='pb'){out+=html[i]+'</div></div></section>';p++;c=0;out+=open()+colOpen();return}
+    out+=html[i];
+  });
+  doc.innerHTML=out+'</div></div></section>';
+}
+function noteMarks(lay){ // 단 머리에 넘침 표시
+  doc.querySelectorAll('.ncol').forEach(el=>{
+    const n=((lay.ovf[+el.dataset.p]||[])[+el.dataset.c])||0,sp=el.querySelector('.nov');
+    sp.innerHTML=n?`<span class="ovn">${n}줄 넘침</span><button class="pbx" type="button" data-mv="${el.dataset.p},${el.dataset.c}">넘친 글 다음 단으로 보내기</button>`:'';
+  });
+}
+function moveOverflow(p,c){
+  const lay=noteLayout(),bi=(lay.ovb[p]||[])[c];if(bi==null)return;
+  let [a,z]=colRange(bi);if(bi===a){toast('이 단의 첫 문단이 한 단보다 길어요. 문단을 나눠 주세요');return}
+  const moved=st.blocks.splice(bi,z-bi+1);
+  let j=bi; // 이제 j는 단 나눔 표시(또는 끝)
+  if(j>=st.blocks.length){st.blocks.push({k:'pb',lv:0,t:''});normNote()}
+  j=bi+1; // 다음 단 첫 줄
+  const tgt=st.blocks[j];
+  if(tgt&&tgt.k==='p'&&!tgt.t.trim()&&(j+1>=st.blocks.length||MK(st.blocks[j+1].k)))st.blocks.splice(j,1,...moved);else st.blocks.splice(j,0,...moved);
+  normNote();focusIdx=j;changed(true);focusAt(j,0);toast('넘친 글을 다음 단으로 보냈어요');
+}
+function addPage(){normNote();st.blocks.push({k:'pb',lv:0,t:''});normNote();const i=st.blocks.findLastIndex(b=>b.k==='pb')+1;focusIdx=i;changed(true);focusAt(i);toast('새 쪽을 붙였어요')}
+function delPage(p){
+  let k=-1,a=0,z=st.blocks.length;const pbs=st.blocks.map((b,i)=>b.k==='pb'?i:-1).filter(i=>i>=0);
+  a=p?pbs[p-1]:0;z=p<pbs.length?pbs[p]:st.blocks.length; // [a,z)
+  if(p)st.blocks.splice(a,z-a);else st.blocks.splice(0,z+1);
+  normNote();focusIdx=0;changed(true);toast((p+1)+'쪽을 지웠어요');
 }
 // 쓰는 칸을 답안지 면처럼 나눠 보이기 (줄 사이에 '1면, 2면…' 칸 머리를 끼워 넣음: 쓰는 중인 줄은 건드리지 않음)
 function placeSeps(lay){
@@ -629,7 +671,7 @@ function placeSeps(lay){
 }
 let L;
 function renderPreview(){
-  if(NOTE){noteArrange();renderNotePreview();return}
+  if(NOTE){renderNotePreview();noteMarks(noteLayout());return}
   L=layout();
   const w=fitW(),sc=w/(210*PX);
   pagesEl.innerHTML=L.pages.map((rows,pi)=>{
@@ -774,13 +816,13 @@ if(NOTE){
   document.title='정리 노트';
   $('#bList').textContent='노트 목록';$('#bNew').textContent='새 노트';$('#bTake').hidden=false;
   $('#lib .lh b').textContent='노트 목록';$('#bSample').parentElement.hidden=true;
-  $('#bPb').textContent='다음 쪽으로 넘기기';
+  $('#bPb').textContent='쪽 추가';
   $('#fTitle').parentElement.firstChild.textContent='노트 이름 (인쇄 안 됨)';$('#fTitle').placeholder='예: 근로기준법 판례 정리';
   fP.innerHTML=[8,8.5,9,9.5,10,10.5,11,11.5,12].map(v=>`<option>${v}</option>`).join('');
   const cl=document.createElement('label');cl.innerHTML='단 수<select id="fCols"><option value="2">2단</option><option value="3">3단</option></select>';
   $('.meta').append(cl);$('.meta').style.gridTemplateColumns='minmax(0,3fr) minmax(0,1fr) minmax(0,1fr)';
-  const fC=$('#fCols');fC.onchange=()=>{st.cols=+fC.value;save();schedule()};
-  $('.help').innerHTML=`A4 양면 인쇄용 정리 노트예요. 위아래·양옆 여백 0.5cm로 꽉 채워 뽑아요.<br>왼쪽 <b>목차 번호</b>에서 번호를 골라요 · <kbd>Enter</kbd> 새 줄 · <kbd>Shift</kbd>+<kbd>Enter</kbd> 같은 문단에서 다음 줄로 · <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> 단계 바꾸기<br>글자를 끌어서 고른 뒤 위쪽 <b>굵게</b>(<kbd>⌘</kbd>+<kbd>B</kbd>)나 <b>색</b>을 누르면 서식이 들어가요<br><b>답안 가져오기</b>로 답안 작성기에 쓴 답안을 노트 끝에 붙일 수 있어요 · <b>다음 쪽으로 넘기기</b>를 누르면 그 아래부터 새 쪽에서 시작해요`;
+  const fC=$('#fCols');fC.onchange=()=>{st.cols=+fC.value;changed(true)};
+  $('.help').innerHTML=`A4 양면 인쇄용 정리 노트예요. 위아래·양옆 여백 0.5cm로 꽉 채워 뽑아요.<br>왼쪽 <b>목차 번호</b>에서 번호를 골라요 · <kbd>Enter</kbd> 새 줄 · <kbd>Shift</kbd>+<kbd>Enter</kbd> 같은 문단에서 다음 줄로 · <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> 단계 바꾸기<br>글자를 끌어서 고른 뒤 위쪽 <b>굵게</b>(<kbd>⌘</kbd>+<kbd>B</kbd>)나 <b>색</b>을 누르면 서식이 들어가요<br><b>답안 가져오기</b>로 답안 작성기에 쓴 답안을 노트 끝에 붙일 수 있어요 · 단마다 따로 써요. 단이 넘치면 단 머리의 <b>넘친 글 다음 단으로 보내기</b>를 누르세요 · 왼쪽 <b>쪽 추가</b>로 새 쪽을 붙여요`;
 }
 const tk=$('#take'),takeList=$('#takeList');let takeSrc=[];
 async function openTake(){
@@ -808,9 +850,11 @@ $('#bTake').onclick=openTake;$('#takeClose').onclick=()=>tk.close();
 takeList.addEventListener('click',e=>{
   const b=e.target.closest('[data-t]');if(!b)return;const x=takeSrc[+b.dataset.t];if(!x)return;
   const add=answerToNote(x.data);
-  if(st.blocks.length===1&&!st.blocks[0].t.trim()&&st.blocks[0].k==='p')st.blocks=add;else st.blocks.push({k:'p',lv:0,t:''},...add);
+  let at=Math.min(focusIdx,st.blocks.length-1);if(at<0||MK((st.blocks[at]||{}).k))at=0;
+  const [ca,cz]=colRange(at),onlyEmpty=ca===cz&&st.blocks[ca].k==='p'&&!st.blocks[ca].t.trim();
+  if(onlyEmpty)st.blocks.splice(ca,1,...add);else st.blocks.splice(cz+1,0,{k:'p',lv:0,t:''},...add);
   if(!st.blocks.length)st.blocks=[{k:'p',lv:0,t:''}];
-  focusIdx=st.blocks.length-1;changed(true);tk.close();toast('“'+(x.name||'답안')+'”을 노트에 붙였어요');
+  focusIdx=onlyEmpty?ca:cz+1;changed(true);tk.close();toast('“'+(x.name||'답안')+'”을 노트에 붙였어요');
 });
 save();loadMeta();renderEditor();renderPreview();
 // 함께 배포된 답안(bundled.json)을 한 번만 목록에 추가 (지운 답안은 다시 넣지 않음)
