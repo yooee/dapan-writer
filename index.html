@@ -273,7 +273,9 @@ function normRuns(runs){const out=[];for(const [t,bo,c] of runs){if(!t)continue;
 function setRuns(b,runs){const out=normRuns(runs);b.t=out.map(x=>x[0]).join('');if(out.some(x=>x[1]||x[2]))b.r=out;else delete b.r}
 function sliceRuns(runs,s,e){const out=[];let p=0;for(const [t,bo,c] of runs){const a=Math.max(s,p),z=Math.min(e,p+t.length);if(z>a)out.push([t.slice(a-p,z-p),bo,c]);p+=t.length}return out}
 function mapRuns(runs,s,e,fn){const len=runs.reduce((a,x)=>a+x[0].length,0);return [...sliceRuns(runs,0,s),...sliceRuns(runs,s,e).map(fn),...sliceRuns(runs,e,len)]}
-function splitLines(runs){const ls=[[]];for(const [t,bo,c] of runs){t.split('\n').forEach((q,j)=>{if(j)ls.push([]);if(q)ls[ls.length-1].push([q,bo,c])})}return ls}
+// 답안지 글꼴에 없거나 폭이 다른 가운데점(ㆍ・‧ 등)은 미리보기·PDF에서 모두 ·로 그림 (저장된 글은 그대로)
+const DOTS=/[\u318D\u119E\u2027\u30FB\uFF65\u2219\u22C5]/g;
+function splitLines(runs){const ls=[[]];for(const [t,bo,c] of runs){t.replace(DOTS,'·').split('\n').forEach((q,j)=>{if(j)ls.push([]);if(q)ls[ls.length-1].push([q,bo,c])})}return ls}
 const runsText=rs=>rs.map(x=>x[0]).join('');
 function runsHTML(runs){
   const h=runs.map(([t,bo,c])=>{let s=esc(t);if(bo)s='<b>'+s+'</b>';if(c)s=`<span data-c="${c}" style="color:${c}">${s}</span>`;return s}).join('');
@@ -357,6 +359,11 @@ function sync(el){ // 화면 → 저장
   save();schedule();
 }
 function redrawRow(i,s,e){const el=ta(i),b=st.blocks[i];el.innerHTML=runsHTML(runsOf(b));if(document.activeElement===el||s!=null)setSel(el,s??b.t.length,e??s??b.t.length)}
+let composing=false;
+function endCompose(el){ // 한글 조합 중에 단추를 누르면 조합부터 끝내기 (끝내지 않고 글을 다시 그리면 다음 글자가 꼬일 수 있음)
+  if(!composing||document.activeElement!==el)return;
+  const p=selOf(el);el.blur();composing=false;el.focus();if(p)setSel(el,p.s,p.e);
+}
 function insertAt(i,text){ // 커서 자리에 글자 넣기 (서식은 앞 글자를 따름)
   const el=ta(i),b=st.blocks[i];if(!el||b.k==='pb')return;
   sync(el);const p=selOf(el)||{s:b.t.length,e:b.t.length},runs=runsOf(b);
@@ -400,6 +407,8 @@ doc.addEventListener('beforeinput',e=>{
   else if(/^format/.test(ty)){e.preventDefault();if(ty==='formatBold')format('b')}
 });
 doc.addEventListener('input',e=>{const el=e.target.closest&&e.target.closest('.tx');if(el&&!e.isComposing)sync(el)});
+doc.addEventListener('compositionstart',()=>{composing=true});
+doc.addEventListener('compositionend',()=>{composing=false});
 doc.addEventListener('compositionend',e=>{const el=e.target.closest&&e.target.closest('.tx');if(el)setTimeout(()=>sync(el),0)});
 doc.addEventListener('focusin',e=>{const r=e.target.closest('.row');if(r){focusIdx=+r.dataset.i;markBar()}});
 doc.addEventListener('click',e=>{
@@ -472,6 +481,7 @@ $('#circ').innerHTML=[...CIRC,...EXTRA].map(c=>`<button class="chip" type="butto
 $('#bar').addEventListener('mousedown',e=>{if(e.target.closest('.chip'))e.preventDefault()}); // 커서 유지
 $('#bar').addEventListener('click',e=>{
   const c=e.target.closest('.chip');if(!c)return;
+  const el=ta(focusIdx);if(el)endCompose(el);
   if(c.dataset.f){format(c.dataset.f,c.dataset.c);return}
   if(c.dataset.ins)insertAt(focusIdx,c.dataset.ins);
 });
