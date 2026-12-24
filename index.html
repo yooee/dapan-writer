@@ -158,6 +158,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
     <div class="ph">목차 번호</div>
     <p class="pn2">고른 번호는 바로 위 상위 목차 밑에 들어가요. 글이 있는 줄에서 누르면 아래에 새 줄로, 빈 줄에서 누르면 그 줄에 들어가요. 이미 쓴 제목의 번호를 바꾸려면 ⌥(option)을 누른 채 고르세요.</p>
     <div id="palRows"></div>
+    <button class="chip wide" type="button" id="bDel" title="커서가 있는 빈 줄 하나만 지워요">빈 줄 없애기</button>
     <button class="chip wide" type="button" data-lv="0">본문으로</button>
     <button class="chip wide" type="button" id="bPb">다음 장으로 넘기기</button>
   </aside>
@@ -490,6 +491,7 @@ doc.addEventListener('keydown',e=>{
   const p=selOf(t)||{s:0,e:0};
   if(e.key==='Backspace'&&p.s===0&&p.e===0){
     if(b.k==='h'){e.preventDefault();setLevel(i,0);return}
+    if(!b.t&&(i===0||NOTE&&MK(st.blocks[i-1].k))){e.preventDefault();dropRow(i);return} // 맨 첫 줄이 비었으면 그 줄을 지움
     if(NOTE&&i>0&&MK(st.blocks[i-1].k)){e.preventDefault();return} // 단 처음에서는 앞 단과 합치지 않음
     if(i>0&&st.blocks[i-1].k==='pb'){e.preventDefault();st.blocks.splice(i-1,1);focusIdx=i-1;changed(true);focusAt(i-1,0);return}
     if(i>0){
@@ -505,6 +507,26 @@ doc.addEventListener('keydown',e=>{
 
 // 목차 번호판
 $('#palRows').innerHTML=[1,2,3,4,5,6].map(lv=>`<div class="prow">${[1,2,3,4,5].map(n=>`<button class="chip" type="button" data-lv="${lv}" data-n="${n}">${labelHTML(lv,n,false)}</button>`).join('')}</div>`).join('');
+function dropRow(i){ // 빈 줄 하나 지우기. 답안(정리 노트는 단)에 줄이 하나뿐이면 그대로 둠
+  const near=j=>st.blocks[j]&&!MK(st.blocks[j].k),next=near(i+1);
+  if(!next&&!near(i-1))return false;
+  st.blocks.splice(i,1);guard=null;const j=next?i:i-1;focusIdx=j;changed(true);focusAt(j,next?0:null);return true;
+}
+function delBlank(){ // '빈 줄 없애기' 단추: 커서가 있는 빈 줄만 지움 (글이 있는 줄은 지우지 않음)
+  const i=focusIdx,b=st.blocks[i],el=ta(i);
+  if(!b||!el||b.k==='pb'){toast('지울 빈 줄을 먼저 눌러 주세요');return}
+  sync(el);
+  if(!b.t.trim()){if(!dropRow(i))toast('줄이 하나뿐이라 지울 수 없어요');return}
+  const p=selOf(el); // Shift+Enter로 만든 문단 안의 빈 줄
+  if(p&&p.s===p.e){
+    const a=p.s?b.t.lastIndexOf('\n',p.s-1)+1:0,q=b.t.indexOf('\n',p.s),z=q<0?b.t.length:q;
+    if(p.s>=a&&b.t.includes('\n')&&!b.t.slice(a,z).trim()){
+      const runs=runsOf(b),f=q<0?a-1:a,t=q<0?z:z+1; // 줄과 줄바꿈 하나를 함께 지움
+      setRuns(b,[...sliceRuns(runs,0,f),...sliceRuns(runs,t,b.t.length)]);guard=null;redrawRow(i,f);save();schedule();return;
+    }
+  }
+  toast('글이 있는 줄이에요. 빈 줄을 누른 뒤 눌러 주세요');
+}
 function insertPb(){
   let i=Math.min(focusIdx,st.blocks.length-1);const b=st.blocks[i];
   if(b&&b.k==='p'&&!b.t.trim()&&st.blocks.length===1){st.blocks.splice(0,0,{k:'pb',lv:0,t:''});i=0}
@@ -519,7 +541,7 @@ function pick(lv,n,alt){
   st.blocks.splice(i+1,0,{k:'h',lv,n,t:''});focusIdx=i+1;changed(true);focusAt(i+1);
 }
 $('#pal').addEventListener('mousedown',e=>{if(e.target.closest('.chip'))e.preventDefault()});
-$('#pal').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;const alt=e.altKey;afterIme(()=>{const held=heldChar(focusIdx),old=ta(focusIdx);if(c.id==='bPb'){NOTE?addPage():insertPb()}else pick(+c.dataset.lv,+c.dataset.n||0,alt);
+$('#pal').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;if(c.id==='bDel'){afterIme(delBlank);return}const alt=e.altKey;afterIme(()=>{const held=heldChar(focusIdx),old=ta(focusIdx);if(c.id==='bPb'){NOTE?addPage():insertPb()}else pick(+c.dataset.lv,+c.dataset.n||0,alt);
   const b=st.blocks[focusIdx];if(ta(focusIdx)!==old&&b&&!b.t)setGuard(focusIdx,held,0,0)})});
 // 도구막대: 서식 + 원문자
 $('#fmt').innerHTML=`<button class="chip fb" type="button" data-f="b" title="굵게 (⌘B)"><b>가</b> 굵게</button>`+
