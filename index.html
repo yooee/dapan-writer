@@ -185,7 +185,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 {
 const NOTE=new URLSearchParams(location.search).get('m')==='note';
 const KEY=NOTE?'note-v1':'dapan-v2';
-const CIRC='①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳'.split('');
+const CIRC='①②③④⑤⑥⑦⑧⑨'.split('');
 const EXTRA=['※','·','→'];
 const ROMAN=['Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ','Ⅵ','Ⅶ','Ⅷ','Ⅸ','Ⅹ','Ⅺ','Ⅻ'];
 const GANA='가나다라마바사아자차카타파하'.split('');
@@ -384,9 +384,13 @@ function format(kind,val){ // 굵게 / 글자 색
   setRuns(b,mapRuns(runs,p.s,p.e,fn));redrawRow(i,p.s,p.e);save();schedule();
 }
 
+// Shift+Enter를 insertLineBreak가 아니라 insertParagraph로 알리는 브라우저(맥 사파리 등)가 있어 Shift를 직접 기억
+let shiftOn=false;
+document.addEventListener('keydown',e=>{shiftOn=e.shiftKey},true);
+document.addEventListener('keyup',e=>{shiftOn=e.shiftKey},true);
 doc.addEventListener('beforeinput',e=>{
   const el=e.target.closest&&e.target.closest('.tx');if(!el)return;const i=rowIdx(el);
-  const ty=e.inputType;
+  const ty=e.inputType==='insertParagraph'&&shiftOn?'insertLineBreak':e.inputType;
   if(ty==='insertParagraph'){e.preventDefault();splitRow(i)}
   else if(ty==='insertLineBreak'){e.preventDefault();insertAt(i,'\n')}
   else if(ty==='insertFromPaste'||ty==='insertFromDrop'){
