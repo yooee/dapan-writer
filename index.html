@@ -27,8 +27,8 @@ h1 b{color:var(--acc)}
 .chip{min-width:34px;height:38px;padding:0 6px;border:1px solid var(--line);background:var(--panel);border-radius:8px;cursor:pointer;font-size:16px}
 .chip:hover{border-color:var(--acc)}
 .chip.on{background:var(--ink);color:var(--panel);border-color:var(--ink)}
-html,body{height:100%;height:100dvh}
-body{display:flex;flex-direction:column;overflow:hidden}
+html{height:100%;overflow:hidden;overscroll-behavior:none}
+body{position:fixed;left:0;right:0;top:var(--vt,0px);height:100vh;height:var(--vh,100dvh);display:flex;flex-direction:column;overflow:hidden} /* 높이는 fitScreen이 실제로 보이는 만큼으로 맞춤 */
 main{flex:1;min-height:0;display:grid;grid-template-columns:236px minmax(0,1fr) minmax(0,1fr)}
 main>.pal,main>.ed,main>.pv{height:100%;overflow:auto;overscroll-behavior:contain}
 @media(max-width:1100px){main{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}main>.pal{grid-column:1/-1;height:auto;max-height:30vh!important}#palRows{display:flex;flex-wrap:wrap;gap:4px 18px}}
@@ -39,6 +39,12 @@ main>.pal,main>.ed,main>.pv{height:100%;overflow:auto;overscroll-behavior:contai
 .prow{display:flex;gap:4px;margin-bottom:6px}
 .prow .chip{flex:1;min-width:0;padding:0 2px;font-size:15px}
 .chip.wide{width:100%;margin-top:4px}
+.tight .pn2{display:none}
+/* 화면 키보드가 크게 올라왔을 때: 쓰는 칸이 남도록 위쪽을 접음 */
+.kb header,.kb .helpbox,.kb .meta:not(:focus-within){display:none}
+.kb .bar{flex-wrap:nowrap;overflow-x:auto}.kb .bar .chip,.kb .bar .lab,.kb .bar .sep{flex:none}
+.kb .ed,.kb .pv{padding-top:8px;padding-bottom:8px}.kb .pvhead{height:auto!important}
+@media(max-width:760px){.kb main{grid-template-rows:auto minmax(0,1fr)}.kb main>.pv{display:none}}
 .ed{padding:16px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:0}
 main>.ed,main>.pv{overflow:hidden}
 .ed>.meta,.ed>.helpbox{flex:none}
@@ -119,7 +125,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 .lf{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
 .cur{font-size:14px;color:var(--mute);max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
-@media print{html,body{height:auto;overflow:visible;display:block}header,.bar,.ed,.pal,.pvhead,.toast{display:none!important}main{display:block}main>.pv{height:auto;overflow:visible}.pages{overflow:visible;height:auto}.pv{padding:0}.pages{gap:0;display:block}.pw{box-shadow:none;width:210mm!important;height:297mm!important;break-after:page}.pg{transform:none!important}@page{size:A4;margin:0}}
+@media print{html,body{position:static;height:auto;overflow:visible;display:block}header,.bar,.ed,.pal,.pvhead,.toast{display:none!important}main{display:block}main>.pv{height:auto;overflow:visible}.pages{overflow:visible;height:auto}.pv{padding:0}.pages{gap:0;display:block}.pw{box-shadow:none;width:210mm!important;height:297mm!important;break-after:page}.pg{transform:none!important}@page{size:A4;margin:0}}
 </style>
 </head>
 <body>
@@ -169,7 +175,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
     </div>
     <div class="doc" id="doc"></div>
     <details class="helpbox"><summary>사용법 보기</summary><p class="help">
-      왼쪽 <b>목차 번호</b>에서 원하는 번호를 직접 골라요 · <kbd>Enter</kbd> 새 줄 · <kbd>Shift</kbd>+<kbd>Enter</kbd> 같은 문단에서 다음 줄로 · <kbd>Tab</kbd> 한 단계 아래로 · <kbd>Shift</kbd>+<kbd>Tab</kbd> 한 단계 위로 (Ⅰ에서 한 번 더 누르면 본문)<br>
+      왼쪽 <b>목차 번호</b>에서 원하는 번호를 직접 골라요 (이미 쓴 제목의 번호는 <kbd>⌥</kbd>를 누른 채 고르면 바뀌어요) · <kbd>Enter</kbd> 새 줄 · <kbd>Shift</kbd>+<kbd>Enter</kbd> 같은 문단에서 다음 줄로 · <kbd>Tab</kbd> 한 단계 아래로 · <kbd>Shift</kbd>+<kbd>Tab</kbd> 한 단계 위로 (Ⅰ에서 한 번 더 누르면 본문)<br>
       단축키로 바꾸면 이어지는 번호가 제안돼요 (본문 줄에서 <kbd>Tab</kbd>: 같은 단계 다음 번호) · 빈 본문 줄은 답안지의 빈 줄이 됩니다<br>
       쓰는 칸도 답안지처럼 1면, 2면으로 나뉘어 보여요 · 왼쪽 <b>다음 장으로 넘기기</b>를 누르면 그 아래부터 새 면에 써져요 (맨 처음에 누르면 둘째 면부터 시작)<br>글자를 끌어서 고른 뒤 위쪽 <b>굵게</b>(<kbd>⌘</kbd>+<kbd>B</kbd>)나 <b>색</b>을 누르면 서식이 들어가요<br>쓰는 내용은 <b>답안 목록</b>에 자동 저장되고, <b>파일로 저장</b>으로 따로 보관할 수 있어요 (저장한 파일은 화면에 끌어다 놓아도 불러와져요)
     </p></details>
@@ -683,6 +689,37 @@ function drawSeg(d,s,x,y,pt){
 // 미리보기: 한 면이 칸 안에 딱 맞게 (그 안에서 스크롤로 넘김)
 function fitW(){const cw=(pagesEl.clientWidth||600)-24;return Math.max(160,Math.floor(Math.min(cw,900)))} // 상자 폭에 꽉 차게
 function syncHead(){const m=document.querySelector('.meta'),h=document.querySelector('.pvhead');if(m&&h&&m.offsetHeight)h.style.height=(m.offsetHeight+12)+'px';const hb=document.querySelector('.helpbox');if(hb)pagesEl.style.marginBottom=(hb.offsetHeight+8)+'px'}
+// 화면 높이 고정: 아이패드는 키보드(입력 막대)가 뜨면 페이지를 통째로 위로 밀어 아래에 빈 곳을 만듦.
+// 그래서 전체 높이를 '지금 실제로 보이는 높이'로 맞추고, 밀린 페이지는 제자리로 돌려놓음
+const vv=window.visualViewport,fullH={};
+function caretInView(){ // 칸이 낮아졌을 때 커서가 칸 밖으로 숨지 않게
+  const el=document.activeElement;if(!el||!el.isContentEditable||!doc.contains(el))return;
+  const sel=getSelection();let c=sel.rangeCount?sel.getRangeAt(0).getBoundingClientRect():null;
+  if(!c||!c.height){c=el.getBoundingClientRect();if(c.height>60)return}
+  const d=doc.getBoundingClientRect();
+  if(c.bottom>d.bottom-12)doc.scrollTop+=c.bottom-d.bottom+12;else if(c.top<d.top+12)doc.scrollTop-=d.top+12-c.top;
+}
+let fitKey='',tightW=0;
+function fitScreen(){
+  if(vv&&vv.scale>1.01)return; // 두 손가락으로 확대해 보는 중에는 그대로
+  if(window.scrollX||window.scrollY)window.scrollTo(0,0);
+  const root=document.documentElement,body=document.body;
+  if(body.scrollTop)body.scrollTop=0;
+  const w=window.innerWidth,h=Math.round(vv?vv.height:window.innerHeight),t=Math.max(0,Math.round(vv?vv.offsetTop:0));
+  root.style.setProperty('--vt',t+'px');
+  const key=w+'x'+h;if(key===fitKey)return;fitKey=key;
+  root.style.setProperty('--vh',h+'px');
+  // 같은 폭에서 가장 컸던 높이보다 많이 줄었으면 화면 키보드가 올라온 것
+  fullH[w]=Math.max(fullH[w]||0,h);
+  body.classList.toggle('kb',navigator.maxTouchPoints>0&&fullH[w]-h>150);
+  // 왼쪽 단추가 '다음 장으로 넘기기'까지 다 보이도록, 모자라면 설명 글을 접음 (단추가 오르내리지 않게 폭이 바뀔 때만 다시 폄)
+  const pal=$('#pal');if(tightW!==w){body.classList.remove('tight');tightW=w}
+  if(pal.scrollHeight>pal.clientHeight+1)body.classList.add('tight');
+  syncHead();caretInView();
+}
+if(vv){vv.addEventListener('resize',fitScreen);vv.addEventListener('scroll',fitScreen)}
+window.addEventListener('resize',fitScreen);window.addEventListener('scroll',fitScreen);
+document.addEventListener('focusin',()=>setTimeout(fitScreen,60));document.addEventListener('focusout',()=>setTimeout(fitScreen,60));
 document.querySelector('.helpbox').addEventListener('toggle',syncHead); // 쓰는 칸과 위아래 맞춤
 let pvBase='';
 function pageNow(){const ps=pagesEl.children;if(!ps.length)return;const h=ps[0].offsetHeight+16,i=Math.min(ps.length,Math.round(pagesEl.scrollTop/h)+1);$('#pvInfo').innerHTML=pvBase+` · <b>${i} / ${ps.length}</b>면 보는 중`}
@@ -941,7 +978,8 @@ takeList.addEventListener('click',e=>{
   if(!st.blocks.length)st.blocks=[{k:'p',lv:0,t:''}];
   focusIdx=onlyEmpty?ca:cz+1;changed(true);tk.close();toast('“'+(x.name||'답안')+'”을 노트에 붙였어요');
 });
-save();loadMeta();renderEditor();renderPreview();
+save();loadMeta();renderEditor();fitScreen();renderPreview();
+document.fonts.ready.then(()=>{fitKey='';fitScreen()});
 // 함께 배포된 답안(bundled.json)을 한 번만 목록에 추가 (지운 답안은 다시 넣지 않음)
 if(!NOTE)fetch('bundled.json',{cache:'no-store'}).then(r=>r.ok?r.json():[]).then(list=>{
   if(!Array.isArray(list))return;
