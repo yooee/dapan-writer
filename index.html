@@ -40,10 +40,12 @@ main>.pal,main>.ed,main>.pv{height:100%;overflow:auto;overscroll-behavior:contai
 .prow .chip{flex:1;min-width:0;padding:0 2px;font-size:15px}
 .chip.wide{width:100%;margin-top:4px}
 .tight .pn2{display:none}
+/* 아이패드 아래쪽에 떠 있는 입력 막대가 쓰는 칸을 가리지 않게 */
+@media(min-width:761px){.touch main>.ed,.touch main>.pv{padding-bottom:38px}}
 /* 화면 키보드가 크게 올라왔을 때: 쓰는 칸이 남도록 위쪽을 접음 */
 .kb header,.kb .helpbox,.kb .meta:not(:focus-within){display:none}
 .kb .bar{flex-wrap:nowrap;overflow-x:auto}.kb .bar .chip,.kb .bar .lab,.kb .bar .sep{flex:none}
-.kb .ed,.kb .pv{padding-top:8px;padding-bottom:8px}.kb .pvhead{height:auto!important}
+.kb main>.ed,.kb main>.pv{padding-top:8px;padding-bottom:8px}.kb .pvhead{height:auto!important}
 @media(max-width:760px){.kb main{grid-template-rows:auto minmax(0,1fr)}.kb main>.pv{display:none}}
 .ed{padding:16px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:0}
 main>.ed,main>.pv{overflow:hidden}
@@ -689,9 +691,12 @@ function drawSeg(d,s,x,y,pt){
 // 미리보기: 한 면이 칸 안에 딱 맞게 (그 안에서 스크롤로 넘김)
 function fitW(){const cw=(pagesEl.clientWidth||600)-24;return Math.max(160,Math.floor(Math.min(cw,900)))} // 상자 폭에 꽉 차게
 function syncHead(){const m=document.querySelector('.meta'),h=document.querySelector('.pvhead');if(m&&h&&m.offsetHeight)h.style.height=(m.offsetHeight+12)+'px';const hb=document.querySelector('.helpbox');if(hb)pagesEl.style.marginBottom=(hb.offsetHeight+8)+'px'}
-// 화면 높이 고정: 아이패드는 키보드(입력 막대)가 뜨면 페이지를 통째로 위로 밀어 아래에 빈 곳을 만듦.
-// 그래서 전체 높이를 '지금 실제로 보이는 높이'로 맞추고, 밀린 페이지는 제자리로 돌려놓음
-const vv=window.visualViewport,fullH={};
+// 화면 높이 고정: 아이패드는 글을 쓸 때 입력 막대를 띄우고 페이지를 통째로 위로 밀어 아래에 빈 곳을 만듦.
+// 이때 브라우저가 알려 주는 '보이는 높이'(visualViewport.height)는 실제보다 훨씬 작을 수 있어(막대는 70px인데 250px쯤 줄어듦) 믿지 않음.
+// 진짜 화면 키보드만큼 크게 줄었을 때만 높이를 줄이고, 그 밖에는 화면 끝까지 그대로 두고 밀린 것만 제자리로 돌려놓음
+const vv=window.visualViewport,TOUCH=navigator.maxTouchPoints>0;
+if(TOUCH)document.body.classList.add('touch');
+let fullW=0,fullH=0;
 function caretInView(){ // 칸이 낮아졌을 때 커서가 칸 밖으로 숨지 않게
   const el=document.activeElement;if(!el||!el.isContentEditable||!doc.contains(el))return;
   const sel=getSelection();let c=sel.rangeCount?sel.getRangeAt(0).getBoundingClientRect():null;
@@ -705,21 +710,25 @@ function fitScreen(){
   if(window.scrollX||window.scrollY)window.scrollTo(0,0);
   const root=document.documentElement,body=document.body;
   if(body.scrollTop)body.scrollTop=0;
-  const w=window.innerWidth,h=Math.round(vv?vv.height:window.innerHeight),t=Math.max(0,Math.round(vv?vv.offsetTop:0));
+  const w=window.innerWidth,seen=Math.round(vv?vv.height:window.innerHeight),t=Math.max(0,Math.round(vv?vv.offsetTop:0));
   root.style.setProperty('--vt',t+'px');
-  const key=w+'x'+h;if(key===fitKey)return;fitKey=key;
+  const now=Math.max(seen,window.innerHeight,root.clientHeight),el=document.activeElement;
+  const typing=!!el&&(el.isContentEditable||/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName));
+  if(w!==fullW||!typing||now>fullH){fullW=w;fullH=now} // 쓰는 중에 줄어든 높이는 전체 높이로 치지 않음
+  const kb=TOUCH&&typing&&fullH-seen>(Math.min(screen.width,screen.height)>=700?300:150),h=kb?seen:fullH;
+  const key=w+'x'+h+kb;if(key===fitKey)return;fitKey=key;
   root.style.setProperty('--vh',h+'px');
-  // 같은 폭에서 가장 컸던 높이보다 많이 줄었으면 화면 키보드가 올라온 것
-  fullH[w]=Math.max(fullH[w]||0,h);
-  body.classList.toggle('kb',navigator.maxTouchPoints>0&&fullH[w]-h>150);
+  body.classList.toggle('kb',kb);
   // 왼쪽 단추가 '다음 장으로 넘기기'까지 다 보이도록, 모자라면 설명 글을 접음 (단추가 오르내리지 않게 폭이 바뀔 때만 다시 폄)
   const pal=$('#pal');if(tightW!==w){body.classList.remove('tight');tightW=w}
   if(pal.scrollHeight>pal.clientHeight+1)body.classList.add('tight');
   syncHead();caretInView();
 }
-if(vv){vv.addEventListener('resize',fitScreen);vv.addEventListener('scroll',fitScreen)}
+// 키보드가 움직이는 동안 값이 늦게 바뀌고 알림이 안 오기도 해서 몇 번 더 확인
+let fitT=[];function fitSoon(){fitT.forEach(clearTimeout);fitT=[60,300,800].map(ms=>setTimeout(fitScreen,ms))}
+if(vv){vv.addEventListener('resize',()=>{fitScreen();fitSoon()});vv.addEventListener('scroll',fitScreen)}
 window.addEventListener('resize',fitScreen);window.addEventListener('scroll',fitScreen);
-document.addEventListener('focusin',()=>setTimeout(fitScreen,60));document.addEventListener('focusout',()=>setTimeout(fitScreen,60));
+document.addEventListener('focusin',fitSoon);document.addEventListener('focusout',fitSoon);
 document.querySelector('.helpbox').addEventListener('toggle',syncHead); // 쓰는 칸과 위아래 맞춤
 let pvBase='';
 function pageNow(){const ps=pagesEl.children;if(!ps.length)return;const h=ps[0].offsetHeight+16,i=Math.min(ps.length,Math.round(pagesEl.scrollTop/h)+1);$('#pvInfo').innerHTML=pvBase+` · <b>${i} / ${ps.length}</b>면 보는 중`}
