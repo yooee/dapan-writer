@@ -224,6 +224,12 @@ header .cur{display:none} /* The document title is already visible in the editor
   <div id="libList"></div>
   <div class="lf"><button class="btn" id="bSample" type="button">예시 답안 추가</button></div>
 </dialog>
+<dialog id="batchResult">
+  <div class="lh"><b>답안 불러오기 완료</b><button class="btn" id="batchClose" type="button">닫기</button></div>
+  <p class="lnote" id="batchSummary"></p>
+  <div id="batchAdded" style="max-height:48vh;overflow:auto"></div>
+  <div class="lf"><button class="btn main" id="batchList" type="button">답안 목록 보기</button></div>
+</dialog>
 <div class="bar" id="bar">
   <span class="lab">서식</span>
   <span id="fmt" style="display:contents"></span>
@@ -1000,9 +1006,51 @@ document.addEventListener('dragover',e=>{if(hasFile(e))e.preventDefault()});
 document.addEventListener('dragleave',e=>{if(!hasFile(e))return;dragN=Math.max(0,dragN-1);if(!dragN)dz.classList.remove('on')});
 document.addEventListener('drop',e=>{if(!hasFile(e))return;e.preventDefault();dragN=0;dz.classList.remove('on');const f=e.dataTransfer.files[0];if(f)loadFile(f)});
 function cleanR(b){if(!Array.isArray(b.r))return;const r=b.r.filter(x=>Array.isArray(x)&&typeof x[0]==='string').map(x=>[x[0],x[1]?1:0,/^#[0-9a-f]{6}$/i.test(x[2]||'')?x[2]:'']);return r.map(x=>x[0]).join('')===b.t?r:undefined}
+// Private batch files stay on the device; never upload their contents.
+const batchDlg=$('#batchResult');
+$('#batchClose').onclick=()=>batchDlg.close();
+$('#batchList').onclick=()=>{batchDlg.close();$('#bList').click()};
+function batchKey(d){
+  const title=String(d.title||d.name||'').trim();
+  return title.normalize('NFKC').toLowerCase().replace(/[\s_]+/g,'');
+}
+function cleanBatchDoc(d){
+  if(!d||typeof d.id!=='string'||!d.id||!Array.isArray(d.blocks)||!d.blocks.length||
+      d.blocks.some(b=>!b||typeof b.t!=='string'||!['h','p','pb'].includes(b.k)))throw new Error('올바른 답안 묶음 파일이 아니에요');
+  const clean={id:d.id,name:typeof d.name==='string'?d.name:undefined,title:String(d.title||''),q:String(d.q||''),pt:+d.pt||14.5,
+    blocks:d.blocks.map(b=>b.k==='pb'?{k:'pb',lv:0,t:''}:b.k==='h'?{k:'h',lv:Math.min(6,Math.max(1,+b.lv||1)),n:Math.max(1,+b.n||1),t:b.t,r:cleanR(b)}:{k:'p',lv:0,t:b.t,r:cleanR(b)})};
+  clean.blocks.forEach(b=>{if(!b.r)delete b.r});return migrate(clean);
+}
+function loadBatch(j){
+  if(NOTE)throw new Error('답안 작성 화면에서 불러와 주세요');
+  if(j.app!=='dapan-writer'||j.v!==1||!Array.isArray(j.docs)||!j.docs.length)throw new Error('올바른 답안 묶음 파일이 아니에요');
+  if(j.subject!==(ADMIN?'admin':'labor'))throw new Error('묶음 파일의 과목과 현재 화면의 과목이 달라요');
+  const docs=j.docs.map(cleanBatchDoc);
+  if(new Set(docs.map(d=>d.id)).size!==docs.length)throw new Error('묶음 파일에 같은 답안이 중복되어 있어요');
+  save();
+  const existing=new Set(lib.map(x=>batchKey(x.data||{})).filter(Boolean));
+  const ids=new Set(lib.map(x=>x.id)),add=[],skipped=[];
+  for(const d of docs){
+    const key=batchKey(d);
+    if(ids.has(d.id)||(key&&existing.has(key))){skipped.push(d);continue}
+    add.push({id:d.id,name:autoName(d),updated:Date.now(),named:1,data:d});ids.add(d.id);if(key)existing.add(key);
+  }
+  const next=[...add,...lib];
+  // Write once; if storage is full, preserve the previous list in memory and storage.
+  if(add.length){
+    try{localStorage.setItem(LIB,JSON.stringify(next))}catch(e){throw new Error('저장 공간이 부족하거나 차단되어 답안을 추가하지 못했어요')}
+    lib=next;
+  }
+  $('#batchSummary').textContent=docs.length+'개 중 '+add.length+'개 추가 · 기존 답안 '+skipped.length+'개 유지 (덮어쓰기 없음)';
+  $('#batchAdded').replaceChildren();
+  for(const x of add){const item=document.createElement('div');item.className='li';item.textContent=x.name;$('#batchAdded').append(item)}
+  if(!add.length){const p=document.createElement('p');p.className='lnote';p.textContent='새로 추가할 답안이 없어요.';$('#batchAdded').append(p)}
+  batchDlg.showModal();
+}
 async function loadFile(f){
   try{
-    const j=JSON.parse(await f.text()),d=j&&j.doc?j.doc:j;
+    const j=JSON.parse(await f.text());if(j&&Array.isArray(j.docs)){try{loadBatch(j)}catch(err){toast(err.message||'답안 묶음 파일을 불러오지 못했어요')}return}
+    const d=j&&j.doc?j.doc:j;
     if(!d||!Array.isArray(d.blocks))throw 0;
     const clean={id:newId(),name:typeof d.name==='string'?d.name:undefined,title:String(d.title||''),q:String(d.q||''),pt:+d.pt||(NOTE?9.5:14.5),cols:+d.cols||undefined,
       blocks:d.blocks.filter(b=>b&&typeof b.t==='string').map(b=>b.k==='pb'?{k:'pb',lv:0,t:''}:b.k==='h'?{k:'h',lv:Math.min(6,Math.max(1,+b.lv||1)),n:Math.max(1,+b.n||1),t:b.t,r:cleanR(b)}:{k:'p',lv:0,t:b.t,r:cleanR(b)})};
