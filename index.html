@@ -110,6 +110,7 @@ main>.ed,main>.pv{overflow:hidden}
 .tabs a{display:flex;align-items:center;min-height:36px;padding:0 14px;border-radius:7px;color:var(--mute);text-decoration:none;font-weight:700;font-size:16px}
 .tabs a.on{background:var(--panel);color:var(--acc);box-shadow:0 1px 2px rgba(0,0,0,.15)}
 .tabs a:focus-visible{outline:2px solid var(--acc)}
+.subjects{border-color:var(--acc)}
 .pg .pn{position:absolute;bottom:8mm;left:0;right:0;text-align:center;font-size:9pt;color:#888}
 .over{color:var(--acc);font-weight:700}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:10px 16px;border-radius:8px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
@@ -127,11 +128,52 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 .lf{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
 .cur{font-size:14px;color:var(--mute);max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
+
+/* Calm, ChatGPT-inspired workspace. The printed sheet and PDF styles stay unchanged. */
+:root{--bg:light-dark(#f7f7f8,#171717);--panel:light-dark(#ffffff,#212121);--ink:light-dark(#202123,#ececec);--mute:light-dark(#62666d,#b4b4b4);--line:light-dark(#e3e4e8,#3b3b3b);--soft:light-dark(#f0f1f3,#2e2e2e);--acc:light-dark(#176b53,#8ed7bd);--ring:light-dark(#8bb5a3,#719e91)}
+header{gap:8px 12px;padding:10px 14px;box-shadow:0 1px 4px #00000008}
+.appmark{display:flex;align-items:center;gap:8px;white-space:nowrap;font-size:16px}
+.appicon{display:grid;place-items:center;width:29px;height:29px;background:var(--ink);color:var(--panel);border-radius:9px;font:20px/1 sans-serif}
+.tabs{gap:2px;padding:3px;background:var(--soft);border:0;border-radius:999px}
+.tabs a{font-size:14px;border-radius:999px;min-height:34px;padding:0 13px;white-space:nowrap}
+.tabs a.on{color:var(--ink);background:var(--panel);box-shadow:0 1px 4px #00000012}
+.subjects a.on{background:var(--ink);color:var(--panel);box-shadow:none}
+.tabs a:not(.on):hover{color:var(--ink)}
+.btn{border-radius:10px;min-height:38px;padding:0 12px;font-size:14px;white-space:nowrap;transition:background-color .15s,border-color .15s}
+.btn.main{background:var(--ink);border-color:var(--ink);color:var(--panel)}
+.btn.main:hover{opacity:.88}
+.chip{border-radius:9px;transition:background-color .15s,border-color .15s}
+.chip:hover,.btn:hover{background:var(--soft)}
+.bar{background:var(--panel);padding:7px 14px;gap:6px}
+.bar .lab{font-weight:700;font-size:12px;letter-spacing:.01em}
+.pal{background:var(--panel);padding:14px 12px}
+.ph{font-size:14px;letter-spacing:.02em}
+.ed,.pv{padding:15px}
+.doc,.npage,.pages{border-radius:14px;box-shadow:0 2px 8px #00000005}
+.meta label{font-weight:700}
+.meta input,.meta select{border-radius:10px}
+.psep{background:var(--soft)}
+.pvhead{font-weight:700;font-size:14px}
+.pages{background:light-dark(#ebedf0,#1b1b1b)}
+.pw{box-shadow:0 5px 18px #0000001c}
+.row .tx:focus{box-shadow:inset 2px 0 var(--ring);background:var(--soft)}
+dialog{border-radius:20px;padding:20px;box-shadow:0 14px 50px #00000024}
+dialog::backdrop{background:#00000050;backdrop-filter:blur(3px)}
+.li{border-top-color:var(--line);padding:10px 6px}
+.li.on{border-radius:10px}
+.toast{border-radius:999px;box-shadow:0 4px 16px #00000022}
+.drop{background:#176b5315}
+@media(max-width:1100px){header{gap:7px 9px;padding:9px 12px}.appmark{font-size:14px}.btn{padding:0 10px}.cur{max-width:140px}.tabs a{padding:0 11px}}
+@media(max-width:760px){.appmark{display:none}header{gap:6px;padding:8px}.grow{display:none}.cur{max-width:100%;flex:1}.ed,.pv{padding:10px}.bar{padding:6px 8px}.btn{min-height:36px;font-size:13px;padding:0 8px}.tabs a{font-size:13px;padding:0 10px}}
+@media(prefers-reduced-motion:reduce){.btn,.chip{transition:none}}
+
 @media print{html,body{position:static;height:auto;overflow:visible;display:block}header,.bar,.ed,.pal,.pvhead,.toast{display:none!important}main{display:block}main>.pv{height:auto;overflow:visible}.pages{overflow:visible;height:auto}.pv{padding:0}.pages{gap:0;display:block}.pw{box-shadow:none;width:210mm!important;height:297mm!important;break-after:page}.pg{transform:none!important}@page{size:A4;margin:0}}
 </style>
 </head>
 <body>
 <header>
+  <span class="appmark" aria-label="답안 작성기"><span class="appicon" aria-hidden="true">✎</span><b>답안 작성기</b></span>
+  <nav class="tabs subjects" aria-label="과목 고르기"><a href="./" id="subLabor">노동법</a><a href="./?s=admin" id="subAdmin">행정쟁송법</a></nav>
   <nav class="tabs" aria-label="화면 고르기"><a href="./" id="tabA">답안 작성</a><a href="./?m=note" id="tabN">정리 노트</a></nav>
   <span class="grow"></span>
   <span id="curName" class="cur"></span>
@@ -192,8 +234,16 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 <script src="jspdf.umd.min.js"></script>
 <script>
 {
-const NOTE=new URLSearchParams(location.search).get('m')==='note';
-const KEY=NOTE?'note-v1':'dapan-v2';
+const params=new URLSearchParams(location.search);
+const NOTE=params.get('m')==='note';
+const ADMIN=params.get('s')==='admin';
+const SUBJECT=ADMIN?'행정쟁송법':'노동법';
+// Keep the original keys for labor law; no existing data needs to move.
+const subjectKey=key=>ADMIN?'admin-'+key:key;
+const KEY=subjectKey(NOTE?'note-v1':'dapan-v2');
+const ANSWER_LIB=subjectKey('dapan-lib-v1');
+const IMPORTED_KEY=subjectKey('dapan-imported-v1');
+function screenUrl(note,admin){const p=new URLSearchParams();if(note)p.set('m','note');if(admin)p.set('s','admin');const q=p.toString();return './'+(q?'?'+q:'')}
 const CIRC='①②③④⑤⑥⑦⑧⑨'.split('');
 const EXTRA=['※','·','→'];
 const ROMAN=['Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ','Ⅵ','Ⅶ','Ⅷ','Ⅸ','Ⅹ','Ⅺ','Ⅻ'];
@@ -211,7 +261,7 @@ const SAMPLE={title:'두바이 법인',pt:14.5,blocks:[
 
 // 예전 '문제 표시' 칸 내용은 첫 줄 본문으로 옮김
 function migrate(d){if(d&&d.q){d.blocks=[{k:'p',lv:0,t:d.q},{k:'p',lv:0,t:''},...(d.blocks||[])]}if(d)delete d.q;return d}
-const LIB=NOTE?'note-lib-v1':'dapan-lib-v1';
+const LIB=NOTE?subjectKey('note-lib-v1'):ANSWER_LIB;
 const blank=pt=>({id:newId(),title:'',pt:pt||(NOTE?9.5:14.5),cols:NOTE?2:undefined,blocks:[{k:'p',lv:0,t:''}]});
 function newId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
 let lib=[];
@@ -237,7 +287,7 @@ function save(){
     else{const e={id:st.id,name:autoName(st),updated:Date.now(),data:JSON.parse(JSON.stringify(st))};if(i>=0)lib[i]=e;else lib.unshift(e)}
     localStorage.setItem(LIB,JSON.stringify(lib));
   }catch(e){}
-  const cn=document.getElementById('curName');if(cn)cn.textContent=isEmpty(st)?'새 답안':autoName(st);
+  const cn=document.getElementById('curName');if(cn)cn.textContent=isEmpty(st)?(NOTE?'새 노트':'새 답안'):autoName(st);
 }
 
 // 번호 계산
@@ -914,7 +964,7 @@ async function saveFile(name,data){
   const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));a.download=name;document.body.appendChild(a);a.click();a.remove();return true;
 }
 $('#bExport').onclick=async()=>{
-  save();const body=JSON.stringify({app:'dapan-writer',v:1,saved:new Date().toISOString(),doc:st},null,1);
+  save();const body=JSON.stringify({app:'dapan-writer',v:1,subject:ADMIN?'admin':'labor',saved:new Date().toISOString(),doc:st},null,1);
   const name=autoName(st).replace(/[\\/:*?"<>|]+/g,'').replace(/\s+/g,'_')+'.json';
   if(await saveFile(name,new Blob([body],{type:'application/json'})))toast('답안 파일을 저장했어요');
 };
@@ -936,19 +986,28 @@ async function loadFile(f){
       blocks:d.blocks.filter(b=>b&&typeof b.t==='string').map(b=>b.k==='pb'?{k:'pb',lv:0,t:''}:b.k==='h'?{k:'h',lv:Math.min(6,Math.max(1,+b.lv||1)),n:Math.max(1,+b.n||1),t:b.t,r:cleanR(b)}:{k:'p',lv:0,t:b.t,r:cleanR(b)})};
     clean.blocks.forEach(b=>{if(!b.r)delete b.r});
     if(!clean.blocks.length)clean.blocks=[{k:'p',lv:0,t:''}];
-    save();openDoc(clean);toast('“'+autoName(clean)+'”을 불러왔어요');
+    save();openDoc(clean);toast(SUBJECT+'에 “'+autoName(clean)+'”을 불러왔어요');
   }catch(err){toast('답안 파일이 아니에요')}
 }
 
-// 화면 모드
+// 화면 모드와 과목 전환: 원래 URL은 노동법 공간을 그대로 열어요.
+$('#subLabor').href=screenUrl(NOTE,false);$('#subAdmin').href=screenUrl(NOTE,true);
+$('#tabA').href=screenUrl(false,ADMIN);$('#tabN').href=screenUrl(true,ADMIN);
+const activeSubject=$(ADMIN?'#subAdmin':'#subLabor');activeSubject.classList.add('on');activeSubject.setAttribute('aria-current','page');
+document.title=SUBJECT+' · 답안 작성기';
+document.body.dataset.subject=ADMIN?'admin':'labor';
+$('#lib .lnote').textContent=SUBJECT+' 공간에 자동 저장돼요. 이 브라우저에만 남으니 중요한 답안은 "파일로 저장"으로 보관하세요.';
+if(ADMIN){$('#bSample').parentElement.hidden=true;$('#fTitle').placeholder='예: 처분성';}
 $(NOTE?'#tabN':'#tabA').classList.add('on');$(NOTE?'#tabN':'#tabA').setAttribute('aria-current','page');
+$('#lib .lh b').textContent=SUBJECT+' 답안 목록';
+$('#take .lh b').textContent=SUBJECT+' 답안 가져오기';
 if(NOTE){
   document.body.classList.add('note');new ResizeObserver(setColW).observe(doc);
-  document.title='정리 노트';
+  document.title=SUBJECT+' · 정리 노트';
   $('#bList').textContent='노트 목록';$('#bNew').textContent='새 노트';$('#bTake').hidden=false;
-  $('#lib .lh b').textContent='노트 목록';$('#bSample').parentElement.hidden=true;
+  $('#lib .lh b').textContent=SUBJECT+' 노트 목록';$('#bSample').parentElement.hidden=true;
   $('#bPb').textContent='쪽 추가';
-  $('#fTitle').parentElement.firstChild.textContent='노트 이름 (인쇄 안 됨)';$('#fTitle').placeholder='예: 근로기준법 판례 정리';
+  $('#fTitle').parentElement.firstChild.textContent='노트 이름 (인쇄 안 됨)';$('#fTitle').placeholder=ADMIN?'예: 행정쟁송법 판례 정리':'예: 근로기준법 판례 정리';
   fP.innerHTML=[8,8.5,9,9.5,10,10.5,11,11.5,12].map(v=>`<option>${v}</option>`).join('');
   const cl=document.createElement('label');cl.innerHTML='단 수<select id="fCols"><option value="2">2단</option><option value="3">3단</option></select>';
   $('.meta').append(cl);$('.meta').style.gridTemplateColumns='minmax(0,3fr) minmax(0,1fr) minmax(0,1fr)';
@@ -957,9 +1016,10 @@ if(NOTE){
 }
 const tk=$('#take'),takeList=$('#takeList');let takeSrc=[];
 async function openTake(){
-  let al=[];try{al=JSON.parse(localStorage.getItem('dapan-lib-v1'))||[]}catch(e){}
-  try{const r=await fetch('bundled.json',{cache:'no-store'});const bl=r.ok?await r.json():[];
-    let seen=[];try{seen=JSON.parse(localStorage.getItem('dapan-imported-v1'))||[]}catch(e){}
+  let al=[];try{al=JSON.parse(localStorage.getItem(ANSWER_LIB))||[]}catch(e){}
+  if(!Array.isArray(al))al=[];
+  if(!ADMIN)try{const r=await fetch('bundled.json',{cache:'no-store'});const bl=r.ok?await r.json():[];
+    let seen=[];try{seen=JSON.parse(localStorage.getItem(IMPORTED_KEY))||[]}catch(e){}
     if(Array.isArray(bl))bl.forEach(d=>{if(d&&d.id&&Array.isArray(d.blocks)&&!seen.includes(d.id)&&!al.some(x=>x.id===d.id))al.push({id:d.id,name:autoName(d),data:d})})}catch(e){}
   takeSrc=al;
   takeList.innerHTML=al.length?al.map((x,i)=>`<div class="li"><span class="nm"><b>${esc(x.name||'답안')}</b></span><button class="btn" data-t="${i}" type="button">가져오기</button></div>`).join(''):'<p class="lnote">답안 작성기에 저장된 답안이 없어요.</p>';
@@ -990,14 +1050,14 @@ takeList.addEventListener('click',e=>{
 save();loadMeta();renderEditor();fitScreen();renderPreview();
 document.fonts.ready.then(()=>{fitKey='';fitScreen()});
 // 함께 배포된 답안(bundled.json)을 한 번만 목록에 추가 (지운 답안은 다시 넣지 않음)
-if(!NOTE)fetch('bundled.json',{cache:'no-store'}).then(r=>r.ok?r.json():[]).then(list=>{
+if(!NOTE&&!ADMIN)fetch('bundled.json',{cache:'no-store'}).then(r=>r.ok?r.json():[]).then(list=>{
   if(!Array.isArray(list))return;
-  let seen=[];try{seen=JSON.parse(localStorage.getItem('dapan-imported-v1'))||[]}catch(e){}
+  let seen=[];try{seen=JSON.parse(localStorage.getItem(IMPORTED_KEY))||[]}catch(e){}
   const add=list.filter(d=>d&&d.id&&Array.isArray(d.blocks)&&!seen.includes(d.id)&&!lib.some(x=>x.id===d.id));
   if(!add.length)return;
   add.slice().reverse().forEach(d=>lib.unshift({id:d.id,name:autoName(d),updated:Date.now(),named:1,data:d}));
   seen.push(...add.map(d=>d.id));
-  try{localStorage.setItem(LIB,JSON.stringify(lib));localStorage.setItem('dapan-imported-v1',JSON.stringify(seen))}catch(e){}
+  try{localStorage.setItem(LIB,JSON.stringify(lib));localStorage.setItem(IMPORTED_KEY,JSON.stringify(seen))}catch(e){}
   toast('새 답안 '+add.length+'개를 목록에 추가했어요');
 }).catch(()=>{});
 document.fonts.load('400 16px NB').then(()=>document.fonts.load('700 16px NB')).then(renderPreview).catch(()=>{});
@@ -1005,3 +1065,4 @@ document.fonts.load('400 16px NB').then(()=>document.fonts.load('700 16px NB')).
 </script>
 </body>
 </html>
+
