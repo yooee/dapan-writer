@@ -43,13 +43,13 @@ main>.pal,main>.ed,main>.pv{height:100%;overflow:auto;overscroll-behavior:contai
 /* 아이패드 아래쪽에 떠 있는 입력 막대가 쓰는 칸을 가리지 않게 */
 @media(min-width:761px){.touch main>.ed,.touch main>.pv{padding-bottom:38px}}
 /* 화면 키보드가 크게 올라왔을 때: 쓰는 칸이 남도록 위쪽을 접음 */
-.kb header,.kb .helpbox,.kb .meta:not(:focus-within){display:none}
+.kb header,.kb .meta:not(:focus-within){display:none}
 .kb .bar{flex-wrap:nowrap;overflow-x:auto}.kb .bar .chip,.kb .bar .lab,.kb .bar .sep{flex:none}
 .kb main>.ed,.kb main>.pv{padding-top:8px;padding-bottom:8px}.kb .pvhead{height:auto!important}
 @media(max-width:760px){.kb main{grid-template-rows:auto minmax(0,1fr)}.kb main>.pv{display:none}}
 .ed{padding:16px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:0}
 main>.ed,main>.pv{overflow:hidden}
-.ed>.meta,.ed>.helpbox{flex:none}
+.ed>.meta{flex:none}
 .meta{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr);gap:8px;margin-bottom:12px}
 .meta label{font-size:12.5px;color:var(--mute);display:grid;gap:3px}
 .meta input,.meta select{height:40px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:0 10px;font-size:16px}
@@ -90,9 +90,6 @@ main>.ed,main>.pv{overflow:hidden}
 .row.h .tx{font-weight:700}
 .row .tx:empty::before{content:attr(data-ph);color:var(--mute);opacity:.6;pointer-events:none}
 .chip.fb{padding:0 10px;font-size:14px}.chip.fc{padding:0 9px;font-size:14px;display:inline-flex;align-items:center;gap:5px}.chip.fc i{width:12px;height:12px;border-radius:3px;display:inline-block}
-.helpbox{margin-top:8px;font-size:13px;color:var(--mute)}.helpbox summary{cursor:pointer;padding:4px 2px;min-height:28px}.helpbox[open] .help{max-height:28vh;overflow:auto}
-.help{margin:4px 2px 0;font-size:13px;color:var(--mute);line-height:1.7}
-.help kbd{font:12px NB,sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;background:var(--panel)}
 .pv{padding:16px;position:relative;display:flex;flex-direction:column}
 .pvhead{display:flex;align-items:flex-end;gap:10px;padding-bottom:14px;box-sizing:border-box;font-size:13px;color:var(--mute)}
 .pages{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;display:grid;gap:16px;justify-items:center;align-content:start;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px}
@@ -167,6 +164,37 @@ dialog::backdrop{background:#00000050;backdrop-filter:blur(3px)}
 @media(max-width:760px){.appmark{display:none}header{gap:6px;padding:8px}.grow{display:none}.cur{max-width:100%;flex:1}.ed,.pv{padding:10px}.bar{padding:6px 8px}.btn{min-height:36px;font-size:13px;padding:0 8px}.tabs a{font-size:13px;padding:0 10px}}
 @media(prefers-reduced-motion:reduce){.btn,.chip{transition:none}}
 
+
+/* iPad/NAVER: reserve the vertical and horizontal space for writing. */
+header .cur{display:none} /* The document title is already visible in the editor. */
+.bar{min-height:0;padding-top:5px;padding-bottom:5px}
+.meta{margin-bottom:8px}
+@media(min-width:901px){
+  header{flex-wrap:nowrap;overflow-x:auto;gap:7px;padding:8px 12px}
+  header>.appmark,header>.tabs,header>.btn{flex:none}
+  header>.grow{flex:1 1 0;min-width:0}
+  header>.btn{padding:0 10px}
+  header>.tabs a{padding:0 11px}
+  main{grid-template-columns:200px minmax(0,1.28fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+  main>.pal{grid-column:auto;height:100%;max-height:none!important}
+  #palRows{display:block}
+  .ed,.pv{padding:12px}
+}
+@media(min-width:901px) and (max-width:1200px){
+  header{gap:6px;padding:7px 10px}
+  .appmark b{display:none}
+  header>.btn{padding:0 8px;font-size:13px}
+  header>.tabs a{padding:0 9px;font-size:13px}
+  .pal{padding:10px 10px}
+  .ed,.pv{padding:10px}
+  .row .tag{width:46px}
+  .note .row .tag{width:40px}
+}
+@media(min-width:901px) and (max-width:1040px){
+  header>.appmark{display:none}
+  main{grid-template-columns:185px minmax(0,1.28fr) minmax(0,1fr)}
+}
+
 @media print{html,body{position:static;height:auto;overflow:visible;display:block}header,.bar,.ed,.pal,.pvhead,.toast{display:none!important}main{display:block}main>.pv{height:auto;overflow:visible}.pages{overflow:visible;height:auto}.pv{padding:0}.pages{gap:0;display:block}.pw{box-shadow:none;width:210mm!important;height:297mm!important;break-after:page}.pg{transform:none!important}@page{size:A4;margin:0}}
 </style>
 </head>
@@ -218,11 +246,6 @@ dialog::backdrop{background:#00000050;backdrop-filter:blur(3px)}
       <label>글자 크기<select id="fPt"><option>13</option><option>13.5</option><option>14</option><option selected>14.5</option><option>15</option><option>15.5</option><option>16</option><option>16.5</option><option>17</option><option>17.5</option><option>18</option><option>18.5</option><option>19</option><option>19.5</option><option>20</option></select></label>
     </div>
     <div class="doc" id="doc"></div>
-    <details class="helpbox"><summary>사용법 보기</summary><p class="help">
-      왼쪽 <b>목차 번호</b>에서 원하는 번호를 직접 골라요 (이미 쓴 제목의 번호는 <kbd>⌥</kbd>를 누른 채 고르면 바뀌어요) · <kbd>Enter</kbd> 새 줄 · <kbd>Shift</kbd>+<kbd>Enter</kbd> 같은 문단에서 다음 줄로 · <kbd>Tab</kbd> 한 단계 아래로 · <kbd>Shift</kbd>+<kbd>Tab</kbd> 한 단계 위로 (Ⅰ에서 한 번 더 누르면 본문)<br>
-      단축키로 바꾸면 이어지는 번호가 제안돼요 (본문 줄에서 <kbd>Tab</kbd>: 같은 단계 다음 번호) · 빈 본문 줄은 답안지의 빈 줄이 됩니다<br>
-      쓰는 칸도 답안지처럼 1면, 2면으로 나뉘어 보여요 · 왼쪽 <b>다음 장으로 넘기기</b>를 누르면 그 아래부터 새 면에 써져요 (맨 처음에 누르면 둘째 면부터 시작)<br>글자를 끌어서 고른 뒤 위쪽 <b>굵게</b>(<kbd>⌘</kbd>+<kbd>B</kbd>)나 <b>색</b>을 누르면 서식이 들어가요<br>쓰는 내용은 <b>답안 목록</b>에 자동 저장되고, <b>파일로 저장</b>으로 따로 보관할 수 있어요 (저장한 파일은 화면에 끌어다 놓아도 불러와져요)
-    </p></details>
   </section>
   <section class="pv">
     <div class="pvhead"><span id="pvInfo">미리보기</span></div>
@@ -740,7 +763,7 @@ function drawSeg(d,s,x,y,pt){
 }
 // 미리보기: 한 면이 칸 안에 딱 맞게 (그 안에서 스크롤로 넘김)
 function fitW(){const cw=(pagesEl.clientWidth||600)-24;return Math.max(160,Math.floor(Math.min(cw,900)))} // 상자 폭에 꽉 차게
-function syncHead(){const m=document.querySelector('.meta'),h=document.querySelector('.pvhead');if(m&&h&&m.offsetHeight)h.style.height=(m.offsetHeight+12)+'px';const hb=document.querySelector('.helpbox');if(hb)pagesEl.style.marginBottom=(hb.offsetHeight+8)+'px'}
+function syncHead(){const m=document.querySelector('.meta'),h=document.querySelector('.pvhead');if(m&&h&&m.offsetHeight)h.style.height=(m.offsetHeight+12)+'px';pagesEl.style.marginBottom='0px'}
 // 화면 높이 고정: 아이패드는 글을 쓸 때 입력 막대를 띄우고 페이지를 통째로 위로 밀어 아래에 빈 곳을 만듦.
 // 이때 브라우저가 알려 주는 '보이는 높이'(visualViewport.height)는 실제보다 훨씬 작을 수 있어(막대는 70px인데 250px쯤 줄어듦) 믿지 않음.
 // 진짜 화면 키보드만큼 크게 줄었을 때만 높이를 줄이고, 그 밖에는 화면 끝까지 그대로 두고 밀린 것만 제자리로 돌려놓음
@@ -779,7 +802,6 @@ let fitT=[];function fitSoon(){fitT.forEach(clearTimeout);fitT=[60,300,800].map(
 if(vv){vv.addEventListener('resize',()=>{fitScreen();fitSoon()});vv.addEventListener('scroll',fitScreen)}
 window.addEventListener('resize',fitScreen);window.addEventListener('scroll',fitScreen);
 document.addEventListener('focusin',fitSoon);document.addEventListener('focusout',fitSoon);
-document.querySelector('.helpbox').addEventListener('toggle',syncHead); // 쓰는 칸과 위아래 맞춤
 let pvBase='';
 function pageNow(){const ps=pagesEl.children;if(!ps.length)return;const h=ps[0].offsetHeight+16,i=Math.min(ps.length,Math.round(pagesEl.scrollTop/h)+1);$('#pvInfo').innerHTML=pvBase+` · <b>${i} / ${ps.length}</b>면 보는 중`}
 pagesEl.addEventListener('scroll',()=>requestAnimationFrame(pageNow));
@@ -1012,7 +1034,6 @@ if(NOTE){
   const cl=document.createElement('label');cl.innerHTML='단 수<select id="fCols"><option value="2">2단</option><option value="3">3단</option></select>';
   $('.meta').append(cl);$('.meta').style.gridTemplateColumns='minmax(0,3fr) minmax(0,1fr) minmax(0,1fr)';
   const fC=$('#fCols');fC.onchange=()=>{st.cols=+fC.value;changed(true)};
-  $('.help').innerHTML=`A4 양면 인쇄용 정리 노트예요. 위아래·양옆 여백 0.5cm로 꽉 채워 뽑아요.<br>왼쪽 <b>목차 번호</b>에서 번호를 골라요 · <kbd>Enter</kbd> 새 줄 · <kbd>Shift</kbd>+<kbd>Enter</kbd> 같은 문단에서 다음 줄로 · <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> 단계 바꾸기<br>글자를 끌어서 고른 뒤 위쪽 <b>굵게</b>(<kbd>⌘</kbd>+<kbd>B</kbd>)나 <b>색</b>을 누르면 서식이 들어가요<br><b>답안 가져오기</b>로 답안 작성기에 쓴 답안을 노트 끝에 붙일 수 있어요 · 단마다 따로 써요. 단이 넘치면 단 머리의 <b>넘친 글 다음 단으로 보내기</b>를 누르세요 · 왼쪽 <b>쪽 추가</b>로 새 쪽을 붙여요`;
 }
 const tk=$('#take'),takeList=$('#takeList');let takeSrc=[];
 async function openTake(){
@@ -1065,4 +1086,5 @@ document.fonts.load('400 16px NB').then(()=>document.fonts.load('700 16px NB')).
 </script>
 </body>
 </html>
+
 
