@@ -101,6 +101,8 @@ main>.ed,main>.pv{overflow:hidden}
 .pg .sh{position:absolute;left:20mm;top:30mm;width:170mm;border:1px solid #444}
 .pg .r{position:absolute;white-space:nowrap}
 .pg .r.b{font-weight:700}
+/* Fine strike-through: the original text stays readable. */
+.tx s,.pg s,.chip s{text-decoration-line:line-through;text-decoration-thickness:1px;text-decoration-color:currentColor}
 .pg .cr{position:absolute;border-left:.2mm solid #bbb}
 .pg .npn{position:absolute;bottom:4.2mm;font-size:7pt;line-height:1;color:#888}
 .tabs{display:flex;gap:4px;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:3px}
@@ -224,7 +226,7 @@ header .cur{display:none} /* The document title is already visible in the editor
 </header>
 <dialog id="take">
   <div class="lh"><b>답안 가져오기</b><button class="btn" id="takeClose" type="button">닫기</button></div>
-  <p class="lnote">답안 작성기에 있는 답안을 골라 지금 쓰고 있는 단 끝에 붙여요. 답안지용 줄바꿈·빈 줄·[문제] 줄·다음 장 표시는 빼고, 목차와 굵게·색은 그대로 가져와요.</p>
+  <p class="lnote">답안 작성기에 있는 답안을 골라 지금 쓰고 있는 단 끝에 붙여요. 답안지용 줄바꿈·빈 줄·[문제] 줄·다음 장 표시는 빼고, 목차와 굵게·색·취소선은 그대로 가져와요.</p>
   <div id="takeList"></div>
 </dialog>
 <dialog id="lib">
@@ -364,19 +366,19 @@ function numbering(){
   });
 }
 
-// 서식 (굵게·글자 색): 블록 b.t = 글자만, b.r = [[글자,굵게,색],...] (서식이 있을 때만)
+// 서식: b.t = 글자만, b.r = [[글자,굵게,색,취소선(선택)],...] (기존 3항목과 호환)
 const COLORS=[['빨강','#c8102e'],['파랑','#1f4fbf'],['초록','#1a7f3c']];
-function runsOf(b){if(Array.isArray(b.r)&&b.r.map(x=>x[0]).join('')===b.t)return b.r.map(x=>[x[0],x[1]?1:0,x[2]||'']);return [[b.t||'',0,'']]}
-function normRuns(runs){const out=[];for(const [t,bo,c] of runs){if(!t)continue;const l=out[out.length-1];if(l&&l[1]===(bo?1:0)&&l[2]===(c||''))l[0]+=t;else out.push([t,bo?1:0,c||''])}return out}
-function setRuns(b,runs){const out=normRuns(runs);b.t=out.map(x=>x[0]).join('');if(out.some(x=>x[1]||x[2]))b.r=out;else delete b.r}
-function sliceRuns(runs,s,e){const out=[];let p=0;for(const [t,bo,c] of runs){const a=Math.max(s,p),z=Math.min(e,p+t.length);if(z>a)out.push([t.slice(a-p,z-p),bo,c]);p+=t.length}return out}
+function runsOf(b){if(Array.isArray(b.r)&&b.r.map(x=>x[0]).join('')===b.t)return b.r.map(x=>[x[0],x[1]?1:0,x[2]||'',x[3]===1||x[3]===true?1:0]);return [[b.t||'',0,'',0]]}
+function normRuns(runs){const out=[];for(const [t,bo,c,st] of runs){if(!t)continue;const l=out[out.length-1];if(l&&l[1]===(bo?1:0)&&l[2]===(c||'')&&l[3]===(st?1:0))l[0]+=t;else out.push([t,bo?1:0,c||'',st?1:0])}return out}
+function setRuns(b,runs){const out=normRuns(runs);b.t=out.map(x=>x[0]).join('');if(out.some(x=>x[1]||x[2]||x[3]))b.r=out.map(x=>x[3]?x:x.slice(0,3));else delete b.r}
+function sliceRuns(runs,s,e){const out=[];let p=0;for(const [t,bo,c,st] of runs){const a=Math.max(s,p),z=Math.min(e,p+t.length);if(z>a)out.push([t.slice(a-p,z-p),bo,c,st]);p+=t.length}return out}
 function mapRuns(runs,s,e,fn){const len=runs.reduce((a,x)=>a+x[0].length,0);return [...sliceRuns(runs,0,s),...sliceRuns(runs,s,e).map(fn),...sliceRuns(runs,e,len)]}
 // 답안지 글꼴에 없거나 폭이 다른 가운데점(ㆍ・‧ 등)은 미리보기·PDF에서 모두 ·로 그림 (저장된 글은 그대로)
 const DOTS=/[\u318D\u119E\u2027\u30FB\uFF65\u2219\u22C5]/g;
-function splitLines(runs){const ls=[[]];for(const [t,bo,c] of runs){t.replace(DOTS,'·').split('\n').forEach((q,j)=>{if(j)ls.push([]);if(q)ls[ls.length-1].push([q,bo,c])})}return ls}
+function splitLines(runs){const ls=[[]];for(const [t,bo,c,st] of runs){t.replace(DOTS,'·').split('\n').forEach((q,j)=>{if(j)ls.push([]);if(q)ls[ls.length-1].push([q,bo,c,st])})}return ls}
 const runsText=rs=>rs.map(x=>x[0]).join('');
 function runsHTML(runs){
-  const h=runs.map(([t,bo,c])=>{let s=esc(t);if(bo)s='<b>'+s+'</b>';if(c)s=`<span data-c="${c}" style="color:${c}">${s}</span>`;return s}).join('');
+  const h=runs.map(([t,bo,c,st])=>{let s=esc(t);if(bo)s='<b>'+s+'</b>';if(st)s='<s>'+s+'</s>';if(c)s=`<span data-c="${c}" style="color:${c}">${s}</span>`;return s}).join('');
   return h+(runsText(runs).endsWith('\n')?'<br data-s="1">':'');
 }
 function nearColor(css){
@@ -386,16 +388,17 @@ function nearColor(css){
 }
 function readRuns(el){ // 화면의 글 → 서식 있는 글
   const runs=[];
-  const walk=(n,bo,c)=>{for(const k of n.childNodes){
-    if(k.nodeType===3){if(k.data)runs.push([k.data,bo,c]);continue}
+  const walk=(n,bo,c,st)=>{for(const k of n.childNodes){
+    if(k.nodeType===3){if(k.data)runs.push([k.data,bo,c,st]);continue}
     if(k.nodeType!==1||k.nodeName==='BR')continue;
-    let b2=bo,c2=c;
+    let b2=bo,c2=c,s2=st;
+    if(/^(S|STRIKE|DEL)$/.test(k.nodeName)||/line-through/.test(k.style.textDecorationLine||k.style.textDecoration))s2=1;
     if(/^(B|STRONG)$/.test(k.nodeName)||+k.style.fontWeight>=600||k.style.fontWeight==='bold')b2=1;
     if(k.style.fontWeight==='normal'||+k.style.fontWeight&&+k.style.fontWeight<600)b2=0;
     if(k.dataset&&k.dataset.c)c2=k.dataset.c;else if(k.style.color)c2=nearColor(k.style.color);else if(k.nodeName==='FONT'&&k.color)c2=nearColor(k.color);
-    walk(k,b2,c2);
+    walk(k,b2,c2,s2);
   }};
-  walk(el,0,'');return runs;
+  walk(el,0,'',0);return runs;
 }
 function selOf(el){ // 줄 안의 선택 위치(글자 수)
   const s=getSelection();if(!s.rangeCount||!el.contains(s.anchorNode))return null;
@@ -494,7 +497,7 @@ function fixIme(el){
   if(!p){guard=null;return}
   const put=(head,mid)=>{
     const z=head[head.length-1]||[,0,''],b=st.blocks[rowIdx(el)];
-    setRuns(b,[...head,[mid,z[1],z[2]],...sliceRuns(runs,p.s,t.length)]);
+    setRuns(b,[...head,[mid,z[1],z[2],z[3]],...sliceRuns(runs,p.s,t.length)]);
     redrawRow(rowIdx(el),runsText(head).length+mid.length);
   };
   if(t.startsWith(pre)&&p.s>=pre.length){
@@ -514,7 +517,7 @@ function insertAt(i,text){ // 커서 자리에 글자 넣기 (서식은 앞 글�
   const held=text.length===1?heldChar(i):'';
   sync(el);const p=selOf(el)||{s:b.t.length,e:b.t.length},runs=runsOf(b);
   const prev=sliceRuns(runs,Math.max(0,p.s-1),p.s)[0]||[,0,''];
-  setRuns(b,[...sliceRuns(runs,0,p.s),[text,prev[1],prev[2]],...sliceRuns(runs,p.e,b.t.length)]);
+  setRuns(b,[...sliceRuns(runs,0,p.s),[text,prev[1],prev[2],prev[3]],...sliceRuns(runs,p.e,b.t.length)]);
   redrawRow(i,p.s+text.length);setGuard(i,held,p.s+text.length,text.length);save();schedule();
   if(b.k==='p')el.previousElementSibling.textContent=b.t?'본문':'빈 줄';
 }
@@ -525,15 +528,44 @@ function splitRow(i){ // Enter: 커서 뒤 글을 새 줄로
   const nb={k:'p',lv:0,t:''};setRuns(nb,sliceRuns(runs,p.e,runs.reduce((a,x)=>a+x[0].length,0)));
   st.blocks.splice(i+1,0,nb);focusIdx=i+1;changed(true);focusAt(i+1,0);
 }
-function format(kind,val){ // 굵게 / 글자 색
+function strikeSelection(){
+  const S=getSelection();
+  if(!S.rangeCount||S.isCollapsed){toast('바꿀 글자를 먼저 끌어서 선택해 주세요');return}
+  const r=S.getRangeAt(0),rows=[];
+  for(const el of doc.querySelectorAll('.tx[contenteditable="true"]')){
+    if(!r.intersectsNode(el))continue;
+    const b=st.blocks[rowIdx(el)];
+    if(!b||MK(b.k))continue;
+    const at=(n,o)=>{const q=document.createRange();q.selectNodeContents(el);q.setEnd(n,o);return q.toString().length};
+    const runs=readRuns(el),len=runsText(runs).length;
+    const a=el.contains(r.startContainer)?at(r.startContainer,r.startOffset):0;
+    const z=el.contains(r.endContainer)?at(r.endContainer,r.endOffset):len;
+    if(z>a)rows.push({el,b,a,z,runs});
+  }
+  if(!rows.length){toast('바꿀 글자를 먼저 끌어서 선택해 주세요');return}
+  const all=rows.every(x=>sliceRuns(x.runs,x.a,x.z).every(v=>v[3]));
+  guard=null;
+  for(const x of rows){
+    setRuns(x.b,mapRuns(x.runs,x.a,x.z,v=>[v[0],v[1],v[2],all?0:1]));
+    x.el.innerHTML=runsHTML(runsOf(x.b));
+  }
+  // Keep the exact selected range even across separate editor rows.
+  const first=rows[0],last=rows[rows.length-1];
+  setSel(first.el,first.a);const start=S.getRangeAt(0).cloneRange();
+  setSel(last.el,last.z);const end=S.getRangeAt(0);
+  start.setEnd(end.endContainer,end.endOffset);S.removeAllRanges();S.addRange(start);
+  save();schedule();
+}
+function format(kind,val){ // 굵게 / 글자 색 / 취소선
+  if(kind==='s'){strikeSelection();return}
   const i=focusIdx,el=ta(i),b=st.blocks[i];
   if(!el||!b||b.k==='pb'){toast('글자를 먼저 골라 주세요');return}
   sync(el);const p=selOf(el);
   if(!p||p.s===p.e){toast('바꿀 글자를 먼저 끌어서 선택해 주세요');return}
   const runs=runsOf(b),part=sliceRuns(runs,p.s,p.e);
   let fn;
-  if(kind==='b'){const all=part.every(x=>x[1]);fn=x=>[x[0],all?0:1,x[2]]}
-  else fn=x=>[x[0],x[1],val];
+  if(kind==='b'){const all=part.every(x=>x[1]);fn=x=>[x[0],all?0:1,x[2],x[3]]}
+  else fn=x=>[x[0],x[1],val,x[3]];
   setRuns(b,mapRuns(runs,p.s,p.e,fn));redrawRow(i,p.s,p.e);save();schedule();
 }
 
@@ -550,7 +582,7 @@ doc.addEventListener('beforeinput',e=>{
     e.preventDefault();const t=(e.dataTransfer&&e.dataTransfer.getData('text/plain'))||'';
     if(t)insertAt(i,t.replace(/\r\n?/g,'\n'));
   }
-  else if(/^format/.test(ty)){e.preventDefault();if(ty==='formatBold')format('b')}
+  else if(/^format/.test(ty)){e.preventDefault();if(ty==='formatBold')format('b');else if(ty==='formatStrikeThrough')format('s')}
 });
 doc.addEventListener('input',e=>{const el=e.target.closest&&e.target.closest('.tx');if(el&&!e.isComposing){fixIme(el);sync(el)}});
 doc.addEventListener('compositionstart',()=>{imeUsed=true});
@@ -644,7 +676,7 @@ $('#pal').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)r
 $('#fmt').innerHTML=`<button class="chip fb" type="button" data-f="b" title="굵게 (⌘B)"><b>가</b> 굵게</button>`+
   COLORS.map(([n,c])=>`<button class="chip fc" type="button" data-f="c" data-c="${c}" title="${n} 글씨"><i style="background:${c}"></i>${n}</button>`).join('')+
   `<button class="chip fc" type="button" data-f="c" data-c="" title="색 빼기"><i style="background:currentColor"></i>검정</button>`;
-$('#circ').innerHTML=[...CIRC,...EXTRA].map(c=>`<button class="chip" type="button" data-ins="${c}">${c}</button>`).join('');
+$('#circ').innerHTML=[...CIRC,...EXTRA].map(c=>`<button class="chip" type="button" data-ins="${c}">${c}</button>`+(c==='·'?'<button class="chip fb" id="bStrike" type="button" data-f="s" title="선택한 글자에 가는 취소선 넣기/빼기" aria-label="취소선"><s>가</s> 취소선</button>':'')).join('');
 $('#bar').addEventListener('mousedown',e=>{if(e.target.closest('.chip'))e.preventDefault()}); // 커서 유지
 $('#bar').addEventListener('click',e=>{
   const c=e.target.closest('.chip');if(!c)return;
@@ -667,12 +699,12 @@ const runsW=(rs,bold,pt)=>rs.reduce((a,x)=>a+measure(x[0],bold||x[1],pt),0);
 function wrapRuns(runs,maxmm,bold,pt){ // 글자 단위 줄바꿈 → 줄마다 [[글자,굵게,색],...]
   const out=[];let line=[],done=0,cur=null;
   const push=()=>{const l=normRuns(line);if(l.length){const z=l[l.length-1];z[0]=z[0].replace(/\s+$/,'');if(!z[0])l.pop()}out.push(l);line=[];done=0;cur=null};
-  for(const [t,bo,c] of runs)for(const ch of t){
+  for(const [t,bo,c,st] of runs)for(const ch of t){
     if(!line.length&&ch===' '&&out.length)continue; // 줄 맨 앞 띄어쓰기는 버림
-    const sameRun=cur&&cur[1]===bo&&cur[2]===c;
+    const sameRun=cur&&cur[1]===bo&&cur[2]===c&&cur[3]===st;
     const w=done+measure((sameRun?cur[0]:'')+ch,bold||bo,pt);
-    if(line.length&&w>maxmm&&!(/[,.)」』:;·]/.test(ch)&&w<maxmm+2)){push();if(ch===' ')continue;cur=[ch,bo,c];line.push(cur);continue}
-    if(sameRun)cur[0]+=ch;else{if(cur)done+=measure(cur[0],bold||cur[1],pt);cur=[ch,bo,c];line.push(cur)}
+    if(line.length&&w>maxmm&&!(/[,.)」』:;·]/.test(ch)&&w<maxmm+2)){push();if(ch===' ')continue;cur=[ch,bo,c,st];line.push(cur);continue}
+    if(sameRun)cur[0]+=ch;else{if(cur)done+=measure(cur[0],bold||cur[1],pt);cur=[ch,bo,c,st];line.push(cur)}
   }
   if(line.length||!out.length)push();
   return out;
@@ -699,7 +731,7 @@ function layout(){
   return {pages,pt,total:rows.length,start};
 }
 const esc=s=>s.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const segHTML=s=>s.r?romanSVG(s.r,true):s.rs?s.rs.map(([t,bo,c])=>bo||c?`<span style="${bo?'font-weight:700;':''}${c?'color:'+c:''}">${esc(t)}</span>`:esc(t)).join(''):esc(s.t);
+const segHTML=s=>s.r?romanSVG(s.r,true):s.rs?s.rs.map(([t,bo,c,st])=>{const txt=st?'<s>'+esc(t)+'</s>':esc(t);return bo||c?`<span style="${bo?'font-weight:700;':''}${c?'color:'+c:''}">${txt}</span>`:txt}).join(''):esc(s.t);
 // ── 정리 노트: A4 양면·다단 조판 ──
 const MM=25.4/72,N_TOP=5,N_BOT=5,N_IN=5,N_OUT=5,N_GAP=6,N_PN=4,N_H=297-N_TOP-N_BOT-N_PN; // 여백 0.5cm, 아래 4mm는 쪽 번호 자리
 function noteLayout(){
@@ -771,10 +803,12 @@ function drawSeg(d,s,x,y,pt){
     d.setDrawColor(17,17,17);d.setLineCap('butt');
     g.segs.forEach(q=>{d.setLineWidth(q[4]*em);d.line(x+q[0]*em,top+q[1]*em,x+q[2]*em,top+q[3]*em)});return}
   d.setFontSize(pt);
-  for(const [t,bo,c] of (s.rs||[[s.t,0,'']])){
+  for(const [t,bo,c,st] of (s.rs||[[s.t,0,'',0]])){
     const bold=!!(s.b||bo);
     d.setFont('NB',bold?'bold':'normal');d.setTextColor(...(c?hexRGB(c):[17,17,17]));d.text(t,x,y);
-    x+=measure(t,bold,pt);
+    const w=measure(t,bold,pt);
+    if(st&&w>0){d.setDrawColor(...(c?hexRGB(c):[17,17,17]));d.setLineWidth(Math.max(.1,pt*MM*.028));d.setLineCap('butt');const sy=y-pt*MM*.34;d.line(x,sy,x+w,sy)}
+    x+=w;
   }
 }
 // 미리보기: 한 면이 칸 안에 딱 맞게 (그 안에서 스크롤로 넘김)
@@ -1083,7 +1117,7 @@ document.addEventListener('dragenter',e=>{if(!hasFile(e))return;e.preventDefault
 document.addEventListener('dragover',e=>{if(hasFile(e))e.preventDefault()});
 document.addEventListener('dragleave',e=>{if(!hasFile(e))return;dragN=Math.max(0,dragN-1);if(!dragN)dz.classList.remove('on')});
 document.addEventListener('drop',e=>{if(!hasFile(e))return;e.preventDefault();dragN=0;dz.classList.remove('on');const f=e.dataTransfer.files[0];if(f)loadFile(f)});
-function cleanR(b){if(!Array.isArray(b.r))return;const r=b.r.filter(x=>Array.isArray(x)&&typeof x[0]==='string').map(x=>[x[0],x[1]?1:0,/^#[0-9a-f]{6}$/i.test(x[2]||'')?x[2]:'']);return r.map(x=>x[0]).join('')===b.t?r:undefined}
+function cleanR(b){if(!Array.isArray(b.r))return;const r=b.r.filter(x=>Array.isArray(x)&&typeof x[0]==='string').map(x=>{const a=[x[0],x[1]?1:0,/^#[0-9a-f]{6}$/i.test(x[2]||'')?x[2]:''];if(x[3]===1||x[3]===true)a.push(1);return a});return r.map(x=>x[0]).join('')===b.t?r:undefined}
 // Private batch files stay on the device; never upload their contents.
 const batchDlg=$('#batchResult');
 $('#batchClose').onclick=()=>batchDlg.close();
@@ -1177,7 +1211,7 @@ function answerToNote(d){
   (d.blocks||[]).forEach(b=>{
     if(!b||typeof b.t!=='string'||b.k==='pb')return;
     if(b.k==='p'&&(!b.t.trim()||/^\s*\[문제/.test(b.t)))return;
-    const rs=runsOf(b).map(([t,bo,c])=>[t.replace(/\s*\n\s*/g,' '),bo,c]);
+    const rs=runsOf(b).map(([t,bo,c,st])=>[t.replace(/\s*\n\s*/g,' '),bo,c,st]);
     const nb=b.k==='h'?{k:'h',lv:Math.min(6,Math.max(1,+b.lv||1)),n:Math.max(1,+b.n||1),t:''}:{k:'p',lv:0,t:''};
     setRuns(nb,rs);
     out.push(nb);
