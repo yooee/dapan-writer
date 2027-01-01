@@ -326,7 +326,90 @@ const doc=$('#doc'),pagesEl=$('#pages');
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2600)};
 const isEmpty=d=>!d.title&&d.blocks.every(b=>!b.t.trim());
 const autoName=d=>d.name||d.title||(d.blocks.find(b=>b.t.trim())||{t:''}).t.slice(0,24)||(NOTE?'제목 없는 노트':'제목 없는 답안');
+// Per-document, session-only undo/redo. Never modify another answer or its list order.
+let undoSteps=[],redoSteps=[],historyNow=null,historyId=null,historyGroup=null,historyEdit=null,historyReplay=false;
+const HISTORY_LIMIT=100,HISTORY_BUDGET=8000000;
+function historyData(){return JSON.stringify({title:st.title||'',pt:st.pt,cols:st.cols,blocks:st.blocks})}
+function historyCaret(){
+  const el=document.activeElement;
+  if(el?.id==='fTitle')return {title:1,s:el.selectionStart||0,e:el.selectionEnd||0};
+  if(!el?.isContentEditable||!doc.contains(el))return null;
+  const q=getSelection();if(!q.rangeCount||!el.contains(q.getRangeAt(0).startContainer)||!el.contains(q.getRangeAt(0).endContainer))return null;
+  const p=selOf(el);return p?{i:rowIdx(el),s:p.s,e:p.e}:null;
+}
+function historyReset(){undoSteps=[];redoSteps=[];historyGroup=null;historyEdit=null;historyId=st.id;historyNow={data:historyData(),caret:historyCaret()}}
+function historyRememberCaret(){if(historyNow&&historyId===st.id){const c=historyCaret();if(c)historyNow.caret=c}}
+function historyTrim(stack){
+  let total=stack.reduce((n,x)=>n+x.data.length,0);
+  while(stack.length>HISTORY_LIMIT||(stack.length>1&&total>HISTORY_BUDGET))total-=stack.shift().data.length;
+}
+function historyCapture(){
+  if(historyReplay)return;
+  if(historyId!==st.id||!historyNow){historyReset();return}
+  const data=historyData(),caret=historyCaret();
+  if(data===historyNow.data){if(caret)historyNow.caret=caret;return}
+  const now=Date.now(),group=historyEdit;
+  const join=group&&historyGroup&&group===historyGroup.key&&now-historyGroup.at<750&&undoSteps.length>0&&!redoSteps.length;
+  if(!join){undoSteps.push(historyNow);historyTrim(undoSteps)}
+  redoSteps=[];historyGroup=group?{key:group,at:now}:null;
+  historyNow={data,caret:caret||{i:focusIdx}};
+}
+function historySync(el,inputType){
+  const k=/^(insertText|insertCompositionText|insertReplacementText|deleteContentBackward|deleteContentForward)$/.test(inputType||'')?inputType:null;
+  historyEdit=k?'row:'+rowIdx(el)+':'+k:null;
+  try{fixIme(el);sync(el)}finally{historyEdit=null}
+}
+function historyRestore(isRedo){
+  if(historyReplay||!historyNow)return;
+  const from=isRedo?redoSteps:undoSteps,to=isRedo?undoSteps:redoSteps;
+  if(!from.length){toast(isRedo?'다시 실행할 내용이 없어요':'되돌릴 내용이 없어요');return}
+  historyRememberCaret();
+  const target=from.pop();to.push(historyNow);historyTrim(to);
+  historyReplay=true;historyGroup=null;historyEdit=null;guard=null;imeUsed=false;
+  try{
+    const data=JSON.parse(target.data);
+    st.title=data.title;st.pt=data.pt;st.blocks=data.blocks;
+    if(data.cols===undefined)delete st.cols;else st.cols=data.cols;
+    const c=target.caret||{};
+    focusIdx=Math.max(0,Math.min(c.i??focusIdx,st.blocks.length-1));
+    loadMeta();renderEditor();save();schedule();
+    if(c.title){fT.focus();fT.setSelectionRange(c.s,c.e)}
+    else{
+      let i=focusIdx;
+      if(MK(st.blocks[i].k)){
+        const next=st.blocks.findIndex((b,j)=>j>=i&&!MK(b.k));
+        i=next>=0?next:st.blocks.findLastIndex(b=>!MK(b.k));
+      }
+      if(i>=0){
+        const n=st.blocks[i].t.length;focusAt(i,Math.min(c.s??n,n));
+        if(c.s!=null&&c.e!=null)setSel(ta(i),Math.min(c.s,n),Math.min(c.e,n));
+      }
+    }
+    historyNow={data:historyData(),caret:historyCaret()||target.caret};
+    toast(isRedo?'다시 실행했어요':'되돌렸어요');
+  }finally{historyReplay=false}
+}
+function historyTarget(el){return !document.querySelector('dialog[open]')&&(doc.contains(el)||el?.id==='fTitle'||el?.id==='fPt'||el?.id==='fCols'||el===document.body||el===document.documentElement||el?.closest?.('#bar,#pal'))}
+document.addEventListener('pointerdown',()=>{historyRememberCaret();historyGroup=null},true);
+document.addEventListener('keydown',e=>{
+  if(e.isComposing||e.keyCode===229||!historyTarget(e.target))return;
+  const key=e.key.toLowerCase();
+  if((e.metaKey||e.ctrlKey)&&!e.altKey&&(key==='z'||key==='y'&&!e.shiftKey)){
+    e.preventDefault();e.stopPropagation();
+    historyRestore(key==='y'||e.shiftKey);return;
+  }
+  if(/^(Arrow|Home|End|Page|Tab|Enter|Escape)/.test(e.key)||e.metaKey||e.ctrlKey)historyGroup=null;
+  historyRememberCaret();
+},true);
+document.addEventListener('beforeinput',e=>{
+  if(!historyTarget(e.target))return;
+  if(e.inputType==='historyUndo'||e.inputType==='historyRedo'){
+    e.preventDefault();e.stopPropagation();historyRestore(e.inputType==='historyRedo');return;
+  }
+  historyRememberCaret();
+},true);
 function save(){
+  historyCapture();
   try{
     localStorage.setItem(KEY,JSON.stringify(st));
     const i=lib.findIndex(x=>x.id===st.id);
@@ -457,7 +540,7 @@ function markBar(){
 }
 function ta(i){return doc.querySelectorAll('.tx')[i]}
 function focusAt(i,pos){const t=ta(i);if(!t)return;t.focus();if(st.blocks[i].k==='pb')return;const L=st.blocks[i].t.length;setSel(t,pos==null?L:Math.min(pos,L))}
-function changed(full){save();full?renderEditor():refreshTags();schedule()}
+function changed(full){full?renderEditor():refreshTags();save();schedule()}
 function curHeadLv(i){for(let j=i;j>=0;j--)if(st.blocks[j].k==='h')return st.blocks[j].lv;return 0}
 function suggest(i,lv){for(let j=i-1;j>=0;j--){const x=st.blocks[j];if(x.k!=='h')continue;if(x.lv<lv)return 1;if(x.lv===lv)return (x.n||0)+1}return 1}
 function setLevel(i,lv,n){
@@ -597,9 +680,9 @@ doc.addEventListener('beforeinput',e=>{
   }
   else if(/^format/.test(ty)){e.preventDefault();if(ty==='formatBold')format('b');else if(ty==='formatStrikeThrough')format('s')}
 });
-doc.addEventListener('input',e=>{const el=e.target.closest&&e.target.closest('.tx');if(el&&!e.isComposing){fixIme(el);sync(el)}});
+doc.addEventListener('input',e=>{const el=e.target.closest&&e.target.closest('.tx');if(el&&!e.isComposing)historySync(el,e.inputType)});
 doc.addEventListener('compositionstart',()=>{imeUsed=true});
-doc.addEventListener('compositionend',e=>{const el=e.target.closest&&e.target.closest('.tx');if(el)setTimeout(()=>{fixIme(el);sync(el)},0)});
+doc.addEventListener('compositionend',e=>{const el=e.target.closest&&e.target.closest('.tx');if(el)setTimeout(()=>{if(el.isConnected)historySync(el,'insertCompositionText')},0)});
 doc.addEventListener('focusin',e=>{const r=e.target.closest('.row');if(r){focusIdx=+r.dataset.i;markBar()}});
 doc.addEventListener('click',e=>{
   const x=e.target.closest('.pbx');
@@ -702,7 +785,7 @@ $('#bar').addEventListener('click',e=>{
 // 상단 입력
 const fT=$('#fTitle'),fP=$('#fPt');
 const loadMeta=()=>{const fc=document.getElementById('fCols');if(fc)fc.value=String(st.cols||2);fT.value=st.title||'';fP.value=String(st.pt||(NOTE?9.5:14.5))};
-fT.oninput=()=>{st.title=fT.value;save();schedule()};
+fT.oninput=()=>{historyEdit='title';try{st.title=fT.value;save();schedule()}finally{historyEdit=null}};
 fP.onchange=()=>{st.pt=+fP.value;save();schedule()};
 
 // 조판: 블록 → 답안지 줄
@@ -1012,7 +1095,7 @@ let armed=null;
 const twice=(btn,msg,fn)=>{if(armed===btn){armed=null;btn.textContent=btn.dataset.o;fn();return}
   if(armed){armed.textContent=armed.dataset.o}armed=btn;btn.dataset.o=btn.dataset.o||btn.textContent;btn.textContent=msg;
   setTimeout(()=>{if(armed===btn){armed=null;btn.textContent=btn.dataset.o}},3000)};
-function openDoc(d){st=migrate(JSON.parse(JSON.stringify(d)));if(!st.id)st.id=newId();focusIdx=0;loadMeta();changed(true)}
+function openDoc(d){st=migrate(JSON.parse(JSON.stringify(d)));if(!st.id)st.id=newId();focusIdx=0;loadMeta();renderEditor();historyReset();save();schedule()}
 $('#bNew').onclick=()=>{save();openDoc(blank(st.pt));focusAt(0);toast('새 답안을 시작했어요. 이전 답안은 목록에 있어요')};
 $('#bSample').onclick=()=>{save();openDoc({...SAMPLE,id:newId()});$('#lib').close();toast('예시 답안을 열었어요')};
 
@@ -1244,7 +1327,7 @@ takeList.addEventListener('click',e=>{
   if(!st.blocks.length)st.blocks=[{k:'p',lv:0,t:''}];
   focusIdx=onlyEmpty?ca:cz+1;changed(true);tk.close();toast('“'+(x.name||'답안')+'”을 노트에 붙였어요');
 });
-save();loadMeta();renderEditor();fitScreen();renderPreview();
+loadMeta();renderEditor();historyReset();save();fitScreen();renderPreview();
 document.fonts.ready.then(()=>{fitKey='';fitScreen()});
 // 함께 배포된 답안(bundled.json)을 한 번만 목록에 추가 (지운 답안은 다시 넣지 않음)
 if(!NOTE&&!ADMIN)fetch('bundled.json',{cache:'no-store'}).then(r=>r.ok?r.json():[]).then(list=>{
