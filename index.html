@@ -87,6 +87,12 @@ main>.ed,main>.pv{overflow:hidden}
 .row{position:relative}
 .row .tx{flex:1;background:transparent;padding:6px 8px;border-radius:6px;font-size:16px;line-height:1.5;min-height:36px;white-space:pre-wrap;word-break:break-all;outline:none;cursor:text}
 .row .tx:focus{background:var(--soft)}
+/* A plain --- paragraph remains editable, but renders as a thin rule when not focused. */
+.row.rule{padding-left:14px!important}
+.row.rule .tx:not(:focus){position:relative;color:transparent!important}
+.row.rule .tx:not(:focus) *{visibility:hidden}
+.row.rule .tx:not(:focus)::after{content:"";position:absolute;left:8px;right:22px;top:50%;border-top:1px solid var(--mute);pointer-events:none}
+.pg .rule-line{position:absolute;left:0;top:50%;height:0;border-top:.15mm solid #444}
 .row.h .tx{font-weight:700}
 .row .tx:empty::before{content:attr(data-ph);color:var(--mute);opacity:.6;pointer-events:none}
 .chip.fb{padding:0 10px;font-size:14px}.chip.fc{padding:0 9px;font-size:14px;display:inline-flex;align-items:center;gap:5px}.chip.fc i{width:12px;height:12px;border-radius:3px;display:inline-block}
@@ -415,14 +421,21 @@ function setSel(el,s,e=s){
 }
 
 // 편집기
-const tagOf=b=>b.k==='h'?labelHTML(b.lv,b.n):b.k==='pb'?'':(b.t?'본문':'빈 줄');
+const isRule=b=>b.k==='p'&&b.t.trim()==='---';
+const rowKind=b=>b.k+(isRule(b)?' rule':'');
+const tagOf=b=>isRule(b)?'구분선':b.k==='h'?labelHTML(b.lv,b.n):b.k==='pb'?'':(b.t?'본문':'빈 줄');
+function updateBodyTag(el,b){
+  if(b.k!=='p')return;
+  el.closest('.row').classList.toggle('rule',isRule(b));
+  el.previousElementSibling.textContent=tagOf(b);
+}
 function renderEditor(){
   normNote();
   const nums=numbering();
   const html=st.blocks.map((b,i)=>{
     const ind=(b.k==='h'?b.lv-1:nums[i].lv)*14;
     if(NOTE&&MK(b.k))return `<div class="row ${b.k}" data-i="${i}" hidden><span class="tag"></span><div class="tx"></div></div>`;
-    return `<div class="row ${b.k}" data-i="${i}" style="padding-left:${ind}px"><span class="tag" title="눌러서 단계 바꾸기 (번호는 왼쪽 번호판에서 고르기)">${tagOf(b)}</span>${b.k==='pb'?'<div class="tx" tabindex="0" aria-label="장 나눔"></div><button class="pbx" type="button" tabindex="-1" title="이 장 나눔을 지우면 아래 글이 앞 장에 이어 붙어요">장 나눔 지우기 ✕</button>':`<div class="tx" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" data-ph="${b.k==='h'?'제목':'본문'}">${runsHTML(runsOf(b))}</div>`}</div>`;
+    return `<div class="row ${rowKind(b)}" data-i="${i}" style="padding-left:${ind}px"><span class="tag" title="눌러서 단계 바꾸기 (번호는 왼쪽 번호판에서 고르기)">${tagOf(b)}</span>${b.k==='pb'?'<div class="tx" tabindex="0" aria-label="장 나눔"></div><button class="pbx" type="button" tabindex="-1" title="이 장 나눔을 지우면 아래 글이 앞 장에 이어 붙어요">장 나눔 지우기 ✕</button>':`<div class="tx" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" data-ph="${b.k==='h'?'제목':'본문'}">${runsHTML(runsOf(b))}</div>`}</div>`;
   });
   if(NOTE)noteBuild(html);else doc.innerHTML=html.join('');
   markBar();
@@ -431,7 +444,7 @@ function refreshTags(){
   const nums=numbering();
   doc.querySelectorAll('.row').forEach((r,i)=>{
     const b=st.blocks[i];
-    r.className='row '+b.k;
+    r.className='row '+rowKind(b);
     r.style.paddingLeft=((b.k==='h'?b.lv-1:nums[i].lv)*14)+'px';
     r.querySelector('.tag').innerHTML=tagOf(b);
     r.querySelector('.tx').dataset.ph=b.k==='h'?'제목':'본문';
@@ -456,7 +469,7 @@ const rowIdx=el=>+el.closest('.row').dataset.i;
 function sync(el){ // 화면 → 저장
   const i=rowIdx(el),b=st.blocks[i];if(!b||b.k==='pb')return;
   setRuns(b,readRuns(el));
-  if(b.k==='p')el.previousElementSibling.textContent=b.t?'본문':'빈 줄';
+  updateBodyTag(el,b);
   save();schedule();
 }
 function redrawRow(i,s,e){const el=ta(i),b=st.blocks[i];el.innerHTML=runsHTML(runsOf(b));if(document.activeElement===el||s!=null)setSel(el,s??b.t.length,e??s??b.t.length)}
@@ -519,7 +532,7 @@ function insertAt(i,text){ // 커서 자리에 글자 넣기 (서식은 앞 글�
   const prev=sliceRuns(runs,Math.max(0,p.s-1),p.s)[0]||[,0,''];
   setRuns(b,[...sliceRuns(runs,0,p.s),[text,prev[1],prev[2],prev[3]],...sliceRuns(runs,p.e,b.t.length)]);
   redrawRow(i,p.s+text.length);setGuard(i,held,p.s+text.length,text.length);save();schedule();
-  if(b.k==='p')el.previousElementSibling.textContent=b.t?'본문':'빈 줄';
+  updateBodyTag(el,b);
 }
 function splitRow(i){ // Enter: 커서 뒤 글을 새 줄로
   const el=ta(i),b=st.blocks[i];sync(el);
@@ -717,6 +730,7 @@ function layout(){
   st.blocks.forEach((b,i)=>{
     start[i]=rows.length;
     if(b.k==='pb'){const r=rows.length%ROWS;if(rows.length===0||r)for(let k=0;k<(rows.length===0?ROWS:ROWS-r);k++)rows.push([]);return}
+    if(isRule(b)){rows.push([{x:W[1],hr:inner-2*W[1]}]);return}
     const lines=splitLines(runsOf(b));
     if(b.k==='h'){
       const x0=ind(b.lv-1),x1=ind(b.lv),ls=lines.flatMap(q=>wrapRuns(q,inner-x1,true,pt));
@@ -731,7 +745,7 @@ function layout(){
   return {pages,pt,total:rows.length,start};
 }
 const esc=s=>s.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const segHTML=s=>s.r?romanSVG(s.r,true):s.rs?s.rs.map(([t,bo,c,st])=>{const txt=st?'<s>'+esc(t)+'</s>':esc(t);return bo||c?`<span style="${bo?'font-weight:700;':''}${c?'color:'+c:''}">${txt}</span>`:txt}).join(''):esc(s.t);
+const segHTML=s=>s.hr!=null?`<span class="rule-line" style="width:${s.hr}mm"></span>`:s.r?romanSVG(s.r,true):s.rs?s.rs.map(([t,bo,c,st])=>{const txt=st?'<s>'+esc(t)+'</s>':esc(t);return bo||c?`<span style="${bo?'font-weight:700;':''}${c?'color:'+c:''}">${txt}</span>`:txt}).join(''):esc(s.t);
 // ── 정리 노트: A4 양면·다단 조판 ──
 const MM=25.4/72,N_TOP=5,N_BOT=5,N_IN=5,N_OUT=5,N_GAP=6,N_PN=4,N_H=297-N_TOP-N_BOT-N_PN; // 여백 0.5cm, 아래 4mm는 쪽 번호 자리
 function noteLayout(){
@@ -746,6 +760,7 @@ function noteLayout(){
   const addB=(b,i)=>{
     if(b.k==='pb'){lines.push({brk:'p'});return}
     if(b.k==='cb'){lines.push({brk:'c'});return}
+    if(isRule(b)){lines.push({segs:[{x:W[1],hr:colW-2*W[1]}]});return}
     const sp=splitLines(runsOf(b));
     if(b.k==='h'){
       const x0=ind(b.lv-1),x1=ind(b.lv),ls=sp.flatMap(q=>wrapRuns(q,colW-x1,true,pt));
@@ -799,6 +814,7 @@ function drawNotePdf(d){
   });
 }
 function drawSeg(d,s,x,y,pt){
+  if(s.hr!=null){const cy=y-pt*MM*.36;d.setDrawColor(68,68,68);d.setLineWidth(.15);d.line(x,cy,x+s.hr,cy);return}
   if(s.r){const g=romanGeo(s.r),em=pt*MM,top=y-g.H*em;
     d.setDrawColor(17,17,17);d.setLineCap('butt');
     g.segs.forEach(q=>{d.setLineWidth(q[4]*em);d.line(x+q[0]*em,top+q[1]*em,x+q[2]*em,top+q[3]*em)});return}
